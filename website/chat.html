@@ -6,14 +6,14 @@
   <title>簡易對話 · Tanpopo</title>
   <link rel="icon" type="image/png" href="/assets/tanpopo-icon.png">
   <script src="/assets/theme-init.js?v=20260829-1"></script>
-  <link rel="stylesheet" href="/assets/app.css?v=20260901-54">
+  <link rel="stylesheet" href="/assets/app.css?v=20261123-chat">
   <link rel="stylesheet" href="/assets/vendor/katex/katex.min.css?v=0.18.4">
   <script src="/assets/vendor/markdown-it/markdown-it.min.js?v=15.0.1" defer></script>
   <script src="/assets/vendor/katex/katex.min.js?v=0.18.4" defer></script>
   <script src="/assets/vendor/katex/contrib/auto-render.min.js?v=0.18.4" defer></script>
-  <script src="/assets/common.js?v=20260908-1" defer></script>
+  <script src="/assets/common.js?v=20261123-chat" defer></script>
   <script src="/assets/chat-stream.js?v=20260908-1" defer></script>
-  <script src="/assets/chat.js?v=20260909-2" defer></script>
+  <script src="/assets/chat.js?v=20261123-chat" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -45,7 +45,10 @@
             <p id="chatStatusMeta">請稍候</p>
           </div>
         </div>
-        <button id="clearChatButton" class="button secondary compact" type="button" disabled>清除對話</button>
+        <div class="chat-toolbar-actions">
+          <button id="chatKeyButton" class="button secondary compact" type="button" aria-haspopup="dialog" aria-controls="chatKeyDialog">模型 API 金鑰</button>
+          <button id="clearChatButton" class="button secondary compact" type="button" disabled>清除對話</button>
+        </div>
       </div>
 
       <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-label="對話內容">
@@ -61,16 +64,22 @@
           <textarea id="chatInput" rows="2" maxlength="65536" placeholder="輸入訊息；Enter 傳送，Shift + Enter 換行" required disabled></textarea>
           <button id="sendChatButton" class="button primary chat-send-button" type="submit" disabled>傳送</button>
         </div>
-        <details class="chat-runtime-key">
-          <summary>模型 API 金鑰（選用）</summary>
-          <label class="field" for="chatRuntimeKey">
-            <span>僅在 Runtime 啟用金鑰驗證時填寫</span>
-            <input id="chatRuntimeKey" type="password" maxlength="256" autocomplete="off" spellcheck="false">
-          </label>
-        </details>
         <p id="chatComposerHint" class="helper">請先於「執行狀態」啟動模型服務。</p>
       </form>
     </section>
   </main>
+  <dialog id="chatKeyDialog" class="chat-key-dialog" aria-labelledby="chatKeyTitle">
+    <form method="dialog" id="chatKeyForm">
+      <h2 id="chatKeyTitle">模型 API 金鑰（選用）</h2>
+      <label class="field" for="chatRuntimeKey">
+        <span>僅在 Runtime 啟用金鑰驗證時填寫</span>
+        <input id="chatRuntimeKey" type="password" maxlength="256" autocomplete="off" spellcheck="false" autofocus>
+      </label>
+      <div class="chat-key-actions">
+        <button id="chatKeyCancel" class="button secondary" type="button">取消</button>
+        <button class="button primary" type="submit">套用</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

@@ -2,7 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[Latest release · Tanpopo 1.26.1123 build 1131](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1123-build-1131)
+[Latest release · Tanpopo 1.26.1202 build 0713](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-0713)
+
+On a Radeon 8060S running Inkling-2-Mini, adaptive DSpark reached 51.1 tokens/s for TypeScript rewrites and 51.7 tokens/s for structured JSON. Chinese prose stayed near 27 tokens/s. The release includes an optional Linux x64 Vulkan runtime for this hardware. [Measurements and setup](docs/INKLING2-MINI.md)
 
 Open **Model downloads → Popular models → 30B class** and select Inkling-2-Mini. Choose **UD-Q4_K_XL** or **UD-Q8_K_XL** for llama-server. On Apple Silicon, choose **4-bit MLX** or **8-bit MLX** for native text and image inference. Both MLX checkpoints passed text, image and streaming smoke tests on an M4 Pro. [Inkling setup and validation](docs/INKLING2-MINI.md)
 

@@ -71,8 +71,11 @@ static ggml_backend_buft_alloc_buffer_n_plan_t ggml_backend_buft_alloc_buffer_n_
             this_size = GGML_PAD(ggml_backend_buft_get_alloc_size(buft, t), alignment);
         }
 
-        // flush the current buffer if adding this tensor would exceed max_size
-        if (cur_buf_size > 0 && (cur_buf_size + this_size) > max_size) {
+        // An oversized tensor may exceed the preferred block size on its own.
+        // Keep its zero-cost views in the plan even when they are the final
+        // entries: those views still need initialization against their backing buffer.
+        if (this_size > 0 && cur_buf_size > 0 &&
+                (cur_buf_size > max_size || this_size > max_size - cur_buf_size)) {
             plan.push_back({ cur_buf_size, first, i });
             cur_buf_size = this_size;
             first        = i;
@@ -602,9 +605,47 @@ void ggml_backend_tensor_get_2d(const struct ggml_tensor * tensor, void * data, 
     buf->iface.get_tensor_2d(buf, tensor, data, offset, size, n_copies, stride_tensor, stride_data);
 }
 
+// Empty tensor ranges carry no state payload. Some recurrent models create
+// zero-width tensors with a valid buffer but no data pointer. Like scalar
+// get/set, accept these transfers while still batching every nonempty range.
+template <typename Tensor, typename Data>
+static bool ggml_backend_tensor_batch_filter_empty(
+        Tensor * const * tensors, Data * data, const size_t * offsets, const size_t * sizes,
+        const size_t * data_offsets, size_t n_tensors,
+        void (*transfer)(Tensor * const *, Data *, const size_t *, const size_t *, const size_t *, size_t)) {
+    if (std::find(sizes, sizes + n_tensors, 0) == sizes + n_tensors) {
+        return false;
+    }
+
+    std::vector<Tensor *> nonempty;
+    std::vector<size_t> src_offsets, lengths, host_offsets;
+    for (size_t i = 0; i < n_tensors; ++i) {
+        if (sizes[i] == 0) {
+            GGML_ASSERT(tensors[i] != nullptr);
+            const ggml_tensor * storage = tensors[i]->view_src ? tensors[i]->view_src : tensors[i];
+            GGML_ASSERT(storage->buffer != nullptr && "tensor buffer not set");
+            continue;
+        }
+
+        nonempty.push_back(tensors[i]);
+        src_offsets.push_back(offsets[i]);
+        lengths.push_back(sizes[i]);
+        host_offsets.push_back(data_offsets[i]);
+    }
+
+    if (!nonempty.empty()) {
+        transfer(nonempty.data(), data, src_offsets.data(), lengths.data(), host_offsets.data(), nonempty.size());
+    }
+    return true;
+}
+
 void ggml_backend_tensor_set_n(struct ggml_tensor * const * tensors, const void * data,
         const size_t * offsets, const size_t * sizes, const size_t * data_offsets, size_t n_tensors) {
     if (n_tensors == 0) {
+        return;
+    }
+    if (ggml_backend_tensor_batch_filter_empty(tensors, data, offsets, sizes, data_offsets, n_tensors,
+                ggml_backend_tensor_set_n)) {
         return;
     }
 
@@ -679,6 +720,10 @@ void ggml_backend_tensor_set_n(struct ggml_tensor * const * tensors, const void 
 void ggml_backend_tensor_get_n(const struct ggml_tensor * const * tensors, void * data,
         const size_t * offsets, const size_t * sizes, const size_t * data_offsets, size_t n_tensors) {
     if (n_tensors == 0) {
+        return;
+    }
+    if (ggml_backend_tensor_batch_filter_empty(tensors, data, offsets, sizes, data_offsets, n_tensors,
+                ggml_backend_tensor_get_n)) {
         return;
     }
 

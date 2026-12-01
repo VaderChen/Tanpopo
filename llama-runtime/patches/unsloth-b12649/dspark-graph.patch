@@ -1,0 +1,180 @@
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -162,7 +162,7 @@
+                        ggml_status & ret);
+ 
+     int encode(const llama_batch_ext & batch_inp);
+-    int decode(const llama_batch_ext & batch_inp);
++    int decode(const llama_batch_ext & batch_inp, llama_pos nextn_pos_min = -1);
+ 
+     // compat version
+     int encode(const llama_batch & batch_inp);
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -1161,6 +1161,12 @@
+                              enum llama_process_type   type,
+                               struct llama_batch_ext * batch);
+ 
++    // Decode the complete batch and update all KV entries. For unmasked host NextN
++    // embeddings, only positions >= pos_min are guaranteed readable until the next decode.
++    LLAMA_API int32_t llama_decode_nextn_from_pos(struct llama_context * ctx,
++                                                struct llama_batch_ext * batch,
++                                                             llama_pos   pos_min);
++
+     // Set the number of threads used for decoding
+     // n_threads is the number of threads used for generation (single token)
+     // n_threads_batch is the number of threads used for prompt and batch processing (multiple tokens)
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2176,7 +2176,7 @@
+     return false; // all sequences use backend sampling
+ }
+ 
+-int llama_context::decode(const llama_batch_ext & batch_inp) {
++int llama_context::decode(const llama_batch_ext & batch_inp, llama_pos nextn_pos_min) {
+     if (!memory) {
+         LLAMA_LOG_DEBUG("%s: cannot decode batches with this context (calling encode() instead)\n", __func__);
+         return encode(batch_inp);
+@@ -2563,7 +2563,19 @@
+                 float * embd_nextn_out = embd_nextn.data + offset*n_embd;
+ 
+                 GGML_ASSERT((offset + n_rows)*n_embd <= (int64_t) embd_nextn.size);
+-                ggml_backend_tensor_get_async(backend_h, t_h_nextn, embd_nextn_out, 0, n_rows*n_embd*sizeof(float));
++                // Keep the original row offsets for output_reorder(), including when
++                // one logical batch spans several ubatches or mixed position ranges.
++                int64_t first = 0;
++                if (!masked && nextn_pos_min >= 0 && ubatch.pos) {
++                    while (first < n_rows && ubatch.pos[first] < nextn_pos_min) {
++                        ++first;
++                    }
++                }
++                if (first < n_rows) {
++                    const size_t row_bytes = n_embd * sizeof(float);
++                    ggml_backend_tensor_get_async(backend_h, t_h_nextn, embd_nextn_out + first*n_embd,
++                            first*row_bytes, (n_rows - first)*row_bytes);
++                }
+                 extract_all_idxs = extract_all_idxs || !masked;
+             }
+         }
+@@ -5220,6 +5232,10 @@
+         callback_eval);
+ }
+ 
++int32_t llama_decode_nextn_from_pos(llama_context * ctx, llama_batch_ext * batch, llama_pos pos_min) {
++    return ctx->decode(*batch, pos_min);
++}
++
+ int32_t llama_process(llama_context * ctx, llama_process_type type, llama_batch_ext * batch) {
+     switch (type) {
+         case LLAMA_PROCESS_TYPE_ENCODE: return ctx->encode(*batch);
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1144,6 +1144,8 @@
+         llama_set_causal_attn(ctx_dft, causal_attn); // DFlash needs non-causal attention unless the model says otherwise
+     }
+ 
++    virtual llama_pos context_feature_pos_min() const { return -1; }
++
+     // LiliCorr and the Inkling2 DSpark keep context features from h_nextn; the other heads only need the KV cache
+     // called after the injection of a chunk, while h_nextn still holds the context features of batch_inject
+     virtual void store_context_features(llama_seq_id /*seq_id*/, int32_t /*n_chunk*/) {}
+@@ -1243,7 +1245,7 @@
+                         batch_inject.add_embd_row(row, pos_arr, seq_id, false);
+                     }
+ 
+-                    const int32_t rc = llama_process(ctx_dft, LLAMA_PROCESS_TYPE_DECODE, batch_inject.get());
++                    const int32_t rc = llama_decode_nextn_from_pos(ctx_dft, batch_inject.get(), context_feature_pos_min());
+                     if (rc != 0) {
+                         LOG_ERR("%s: llama_process(ctx_dft) failed rc=%d (n_tokens=%d, offset=%d)\n",
+                                 __func__, rc, (int) n_chunk, (int) offset);
+@@ -1274,7 +1276,7 @@
+                     const llama_pos pos_arr[4] = { p, p, p, 0 };
+                     batch_inject.add_embd({ features_buf.data() + (size_t) i * n_embd_enc, 1, (size_t) n_embd_enc }, pos_arr, seq_id, false);
+                 }
+-                const int32_t rc = llama_process(ctx_dft, LLAMA_PROCESS_TYPE_DECODE, batch_inject.get());
++                const int32_t rc = llama_decode_nextn_from_pos(ctx_dft, batch_inject.get(), context_feature_pos_min());
+                 if (rc != 0) {
+                     LOG_ERR("%s: llama_process(ctx_dft) failed rc=%d (n_tokens=%d, offset=%d)\n",
+                             __func__, rc, (int) n_chunk, (int) offset);
+@@ -1665,12 +1667,16 @@
+     }
+ 
+ protected:
++    llama_pos context_feature_pos_min() const override {
++        return std::max(0, batch_inject.tokens.back().pos[0] - block_size);
++    }
++
+     void store_context_features(llama_seq_id seq_id, int32_t n_chunk) override {
+         const float * projected = llama_get_embeddings_nextn(params.ctx_dft);
+         if (!projected) {
+             return;
+         }
+-        const llama_pos pos_min = std::max(0, batch_inject.tokens.back().pos[0] - block_size);
++        const llama_pos pos_min = context_feature_pos_min();
+         for (int32_t i = 0; i < n_chunk; ++i) {
+             const llama_pos pos = batch_inject.tokens[i].pos[0];
+             if (pos < pos_min) {
+--- a/src/models/dflash.cpp
++++ b/src/models/dflash.cpp
+@@ -399,6 +399,13 @@
+     ggml_tensor * inp_g = build_inject_inp(*this, model);
+     cb(inp_g, "inp_g_embeddings", -1);
+ 
++    // All layer mixes read the same contiguous layout of the target taps.
++    ggml_tensor * taps = nullptr;
++    if (model.dspark_fuse) {
++        const int64_t count = model.target_layer_ids.size();
++        taps = ggml_reshape_3d(ctx0, inp_g, n_embd, count, n_tokens);
++        taps = ggml_cont(ctx0, ggml_permute(ctx0, taps, 1, 0, 2, 3));
++    }
+     for (int il = 0; il < n_layer; ++il) {
+         const auto & layer = model.layers[il];
+ 
+@@ -407,7 +414,7 @@
+         ggml_tensor * k_norm = layer.attn_k_norm;
+         const bool shared_kv = !model.dspark_fuse && layer.wv == nullptr;
+         if (model.dspark_fuse) {
+-            ggml_tensor * context = mix_target_features(inp_g, il, layer.dflare_norm);
++            ggml_tensor * context = mix_target_features(taps, il, layer.dflare_norm);
+             Kcur = build_lora_mm(layer.dflash_wk_ctx, context);
+             Vcur = build_lora_mm(layer.dflash_wv_ctx, context);
+             k_norm = layer.dflash_attn_k_ctx_norm;
+@@ -431,7 +438,7 @@
+     }
+ 
+     if (model.dspark_fuse) {
+-        inp_g = mix_target_features(inp_g, n_layer, model.dspark_norm);
++        inp_g = mix_target_features(taps, n_layer, model.dspark_norm);
+         res->t_h_nextn = inp_g;
+     }
+     res->t_embd = inp_g;
+--- a/src/models/dspark.cpp
++++ b/src/models/dspark.cpp
+@@ -219,9 +219,7 @@
+ ggml_tensor * llama_model_dflash::graph_base::mix_target_features(ggml_tensor * features, int row, ggml_tensor * norm) {
+     const int64_t count = model.target_layer_ids.size();
+     auto * weights = ggml_soft_max(ctx0, ggml_view_1d(ctx0, model.dspark_fuse, count, row*model.dspark_fuse->nb[1]));
+-    auto * x = ggml_reshape_3d(ctx0, features, n_embd, count, n_tokens);
+-    x = ggml_cont(ctx0, ggml_permute(ctx0, x, 1, 0, 2, 3));
+-    x = ggml_sum_rows(ctx0, ggml_mul(ctx0, x, weights));
++    auto * x = ggml_sum_rows(ctx0, ggml_mul(ctx0, features, weights));
+     return build_norm(ggml_reshape_2d(ctx0, x, n_embd, n_tokens), norm, nullptr, LLM_NORM_RMS, -1);
+ }
+ 
+@@ -269,10 +267,12 @@
+     auto * latent = dspark_recurrent_step(g.ctx0, model, state, prev_embd, features);
+     auto * correction = ggml_add(g.ctx0, g.build_lora_mm(model.dspark_hidden_out, latent), model.dspark_hidden_out_b);
+     const auto [output, scale] = llama_model_dflash::get_lm_head(g, model);
+-    auto * base = g.build_lora_mm(output, hidden, scale);
+-    auto * bias = g.build_lora_mm(output, correction, scale);
+-    ggml_prec_set_acc(base, GGML_PREC_F32);
+-    ggml_prec_set_acc(bias, GGML_PREC_F32);
++    // Project both operands together. Keep their individual FP32 projections
++    // and original addition before applying the soft cap.
++    auto * pair = g.build_lora_mm(output, ggml_concat(g.ctx0, hidden, correction, 1), scale);
++    ggml_prec_set_acc(pair, GGML_PREC_F32);
++    auto * base = ggml_view_2d(g.ctx0, pair, pair->ne[0], hidden->ne[1], pair->nb[1], 0);
++    auto * bias = ggml_view_2d(g.ctx0, pair, pair->ne[0], hidden->ne[1], pair->nb[1], hidden->ne[1]*pair->nb[1]);
+     auto * logits = ggml_add(g.ctx0, base, bias);
+     logits = ggml_cont(g.ctx0, ggml_view_2d(g.ctx0, logits, model.hparams.n_vocab_unpadded, hidden->ne[1], logits->nb[1], 0));
+     const float cap = model.hparams.f_final_logit_softcapping;

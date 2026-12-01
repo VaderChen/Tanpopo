@@ -312,16 +312,16 @@ code {
 
 .page-shell.chat-page-shell {
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(min-content, 1fr);
   padding-top: 24px;
   padding-bottom: 24px;
 }
 
 .chat-panel {
-  height: 100%;
-  min-height: 0;
+  min-width: 0;
   display: grid;
-  grid-template-rows: auto minmax(360px, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(4rem, 1fr) auto;
   overflow: hidden;
 }
 
@@ -379,8 +379,7 @@ code {
 }
 
 .chat-messages {
-  min-height: 360px;
-  max-height: none;
+  min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -390,7 +389,7 @@ code {
 }
 
 .chat-empty-state {
-  min-height: 300px;
+  flex: 1 0 auto;
   display: grid;
   place-content: center;
   gap: 8px;
@@ -722,25 +721,43 @@ code {
   margin: 0;
 }
 
-.chat-runtime-key {
-  width: fit-content;
-  max-width: 420px;
+.chat-toolbar-actions,
+.chat-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.chat-runtime-key summary {
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 700;
+.chat-toolbar-actions {
+  flex-shrink: 0;
 }
 
-.chat-runtime-key .field {
-  min-width: min(380px, calc(100vw - 80px));
-  margin-top: 10px;
+.chat-key-dialog {
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  overflow: auto;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
 }
 
-.chat-runtime-key input {
-  min-height: 40px;
+.chat-key-dialog::backdrop {
+  background: rgba(23, 24, 22, .42);
+}
+
+.chat-key-dialog form {
+  display: grid;
+  gap: 20px;
+  padding: 24px;
+}
+
+.chat-key-dialog h2 {
+  margin: 0;
+  font-size: 18px;
 }
 
 .nav a:hover {
@@ -4518,7 +4535,7 @@ textarea:focus {
     padding: 48px 14px 100px;
   }
 
-  .chat-page-shell {
+  .page-shell.chat-page-shell {
     padding: 14px 14px 24px;
   }
 
@@ -4571,8 +4588,14 @@ textarea:focus {
     display: none;
   }
 
-  .chat-panel {
-    min-height: 0;
+  .chat-toolbar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .chat-toolbar-actions {
+    max-width: 100%;
+    margin-inline-start: auto;
   }
 
   .chat-toolbar,

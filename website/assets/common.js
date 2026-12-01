@@ -226,6 +226,8 @@
     ["開始一段本機對話", "Start a local chat", "ローカルチャットを始める", "로컬 대화 시작"],
     ["訊息只會傳送給目前執行中的模型，不會保存對話紀錄。", "Messages are sent only to the running model. Chat history is not saved.", "メッセージは実行中のモデルにのみ送信され、会話履歴は保存されません。", "메시지는 실행 중인 모델에만 전송되며 대화 기록은 저장되지 않습니다."],
     ["訊息", "Message", "メッセージ", "메시지"],
+    ["模型 API 金鑰", "Model API key", "モデル API キー", "모델 API 키"],
+    ["套用", "Apply", "適用", "적용"],
     ["模型 API 金鑰（選用）", "Model API key (optional)", "モデル API キー（任意）", "모델 API 키(선택 사항)"],
     ["僅在 Runtime 啟用金鑰驗證時填寫", "Required only when API-key authentication is enabled for the Runtime", "Runtime で API キー認証が有効な場合のみ入力", "Runtime에서 API 키 인증을 사용하는 경우에만 입력"],
     ["請先於「執行狀態」啟動模型服務。", "Start the model service from Runtime first.", "先に「実行状態」でモデルサービスを起動してください。", "먼저 실행 상태에서 모델 서비스를 시작하세요."],

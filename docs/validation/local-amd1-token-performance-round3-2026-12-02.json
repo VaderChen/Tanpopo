@@ -1,0 +1,2137 @@
+{
+  "period": {
+    "started": "2026-12-01",
+    "finished": "2026-12-02",
+    "timezone": "Asia/Taipei"
+  },
+  "site": "Local_AMD1",
+  "port": 8080,
+  "processor": "AMD Ryzen AI MAX+ 395、Radeon 8060S（gfx1151）",
+  "driver": "Mesa RADV 25.2.8-0ubuntu0.24.04.2 (GFX1151)",
+  "configuration": {
+    "slot": 1,
+    "n_ctx": 1048576,
+    "target": {
+      "file": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+      "sha256": "e62d463c135ffe283df8d94b279a96ca145ac128b52ce854478613045bf4de15"
+    },
+    "draft": {
+      "file": "dspark-Inkling-2-Mini-Q8_0.gguf",
+      "sha256": "2ec78510da837e8fc3be54a14757a0c5fbd2d8d9e85a0d92853fafdf674f3773"
+    },
+    "mmproj": "mmproj-BF16.gguf",
+    "kv_type": "F16/F16",
+    "host_cache_mib": 4096,
+    "batch": 2048,
+    "ubatch": 256,
+    "gpu_layers": 99,
+    "fit": "off"
+  },
+  "previous_record": "local-amd1-token-performance-round2-2026-12-01.json",
+  "sources": [
+    {
+      "url": "https://arxiv.org/abs/2607.05147",
+      "application": "論文以信心估計與硬體吞吐調整驗證長度。此 Inkling 草稿沒有信心分數，站台改用每個請求已驗證的接受率。"
+    },
+    {
+      "url": "https://gpuopen.com/learn/rdna-performance-guide/",
+      "application": "依 RDNA 指南減少傳輸與同步的方向，共用草稿特徵排列並略過區塊尾端以外的主機讀回。"
+    },
+    {
+      "url": "https://docs.vulkan.org/features/latest/features/proposals/VK_KHR_shader_integer_dot_product.html",
+      "application": "對照硬體能力與編譯器輸出，建立可產生 OpSDot 的比較版本。新編譯器亦支援其他 shader 特性，單次 A/B 無法將差異全部歸因於點積。"
+    },
+    {
+      "url": "https://docs.mesa3d.org/envvars.html#envvar-RADV_PERFTEST",
+      "application": "只在候選引擎測試 cswave32，實測長提示變慢，撤回。"
+    },
+    {
+      "url": "https://github.com/ggml-org/llama.cpp/pull/16391",
+      "application": "沿用上游 RAM prompt cache，使用同一個 slot 交錯存取兩段不同歷史，直接記錄 cached_tokens 與回答。"
+    }
+  ],
+  "method": {
+    "groups": {
+      "之前": [
+        "original",
+        "reference"
+      ],
+      "部署後": [
+        "dot",
+        "final"
+      ]
+    },
+    "warmup": "short 每次第 0 筆為暖機，從中位數排除。long 每筆為冷提示。兩種部署各有兩筆。各負載輪流使用同一個服務和 GPU。",
+    "metrics": "pp 和 tg 分別為引擎回報的輸入與輸出 tokens/s。ttft 從同一區網客戶端發出請求，到收到首個非空文字。total 為串流全部完成秒數。",
+    "params": {
+      "common": {
+        "endpoint": "/completion",
+        "seed": 42,
+        "temperature": 0,
+        "cache_prompt": false,
+        "ignore_eos": true,
+        "return_tokens": true
+      },
+      "prose": {
+        "n_predict": 192,
+        "prompt": "Explain how to choose the right index in a relational database. Compare an index range scan with a full table scan, using a concrete example.\n\nAnswer:\n"
+      },
+      "edit": {
+        "n_predict": 192,
+        "prefix": "The following TypeScript module must be returned in full, replacing only the string open with ready.\n```ts\n",
+        "line_template": "export const item{i} = { id: {i}, state: \"open\", owner: \"queue\" };",
+        "iteration": "i 依序為十進位整數 0 至 25，逐行代入 {i}，以 LF 連接。完整 prompt 為 prefix + 26 行 + suffix。",
+        "suffix": "\n```\nThe complete revised TypeScript module is:\n```ts\n"
+      },
+      "zh": {
+        "n_predict": 160,
+        "prompt": "使用繁體中文向新進工程師解釋資料庫索引如何加快查詢，再舉一個索引反而讓寫入變慢的實例。\n回答："
+      },
+      "newcode": {
+        "n_predict": 160,
+        "prompt": "Implement a TypeScript function that merges a list of date intervals, including overlapping and touching intervals. Explain its complexity and show one test case.\nAnswer:\n"
+      },
+      "json": {
+        "n_predict": 160,
+        "prompt": "Return a JSON array of 20 inventory records starting at 1, each with sequential integer id, name Item_N, state ready and quantity equal to N. Output the array only.\n["
+      }
+    },
+    "streaming": {
+      "prefix": "Continue counting in English with one number per line.\n",
+      "repeat_text": "The following ledger contains four fields and three notes.\n",
+      "repetitions_short": 192,
+      "repetitions_long": 1500,
+      "suffix": "\nStart counting from one:"
+    },
+    "output_limits": "五題固定輸出 160 或 192 tokens。另測九個提示長度、不同 seed 的非零溫採樣、四個帶有正解的短題、長提示檢索、圖片、工具呼叫、交錯對話。1M 只代表配置容量。",
+    "excluded": "gate2 部分樣本與 shader 編譯重疊。安靜執行緒、GPU 採樣和其他 microbatch 屬篩選，一律排除正式中位數。",
+    "boundary": {
+      "tokenize": {
+        "endpoint": "/tokenize",
+        "add_special": false,
+        "text": "The quick brown fox jumps over the striped fence and keeps walking. ",
+        "repeats": 200
+      },
+      "completion": {
+        "endpoint": "/completion",
+        "lengths": [
+          7,
+          8,
+          9,
+          255,
+          256,
+          257,
+          511,
+          512,
+          513
+        ],
+        "prompt": "取同一個 token ID 陣列前 N 項直接送入。",
+        "n_predict": 24,
+        "seed": 42,
+        "temperature": 0,
+        "cache_prompt": false,
+        "return_tokens": true,
+        "ignore_eos": true,
+        "hash": "完整回傳的 token ID 陣列經 JSON.stringify 後，以 UTF-8 計算 SHA-256。"
+      }
+    },
+    "cross_conversation": {
+      "order": [
+        "A1",
+        "B1",
+        "A2",
+        "B2"
+      ],
+      "endpoint": "/v1/chat/completions",
+      "parameters": {
+        "temperature": 0,
+        "max_tokens": 256,
+        "chat_template_kwargs": {
+          "enable_thinking": false,
+          "reasoning_effort": "none"
+        }
+      },
+      "first_message": "{id} reference {code}.\n{lines}\nWhat is the reference? Only give its code.",
+      "A": {
+        "code": "MAPLE-731",
+        "line": "There are four projects on the spring schedule.\n",
+        "repeats": 1800
+      },
+      "B": {
+        "code": "CORAL-829",
+        "line": "Autumn sessions each contain their own field notes.\n",
+        "repeats": 144
+      },
+      "followup": "Repeat the same reference code.",
+      "history": "保留該段對話的原始回答與回傳的 reasoning_content（若有）。",
+      "metric": "prompt_ms 只計引擎處理輸入的時間。elapsed_s 包含提示處理、生成與網路往返。"
+    },
+    "quality": {
+      "zh": "倉單內容如下。第一箱有 9 本書，第二箱有 7 本書，運出 4 本。還剩多少本？只輸出一個阿拉伯數字。",
+      "code": "What single integer is returned by this JavaScript expression? Answer only the integer. [4, 1, 3].map(n => n*n).reduce((a,b) => a+b, 0)",
+      "select": "Three parcel IDs arrived in this order: LIME-302, CORAL-581, PINE-447. Return only the second ID.",
+      "json": "Read this entry: Green, 14 units. Return a JSON object with name and count from the entry.",
+      "json_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "temperature": 0,
+      "seed": 42,
+      "max_tokens": 256
+    }
+  },
+  "candidate_definitions": {
+    "original": "上一版深度 3，原站台引擎",
+    "reference": "上一版深度 3，等 shader 建置結束後重新量測",
+    "kernel": "共用特徵與投影、縮小讀回，深度上限 3",
+    "wide": "同 kernel 的執行檔，深度上限 7",
+    "wave": "同 wide，另指定 cswave32",
+    "dot": "與 wide 相同的 C++ 修補、深度上限 7，改用 LunarG shaderc 建置",
+    "final": "採用設定經 Tanpopo 獨立重啟後複測"
+  },
+  "engine_hashes": {
+    "previous": "66c9e7a03b9623175e6abbd62cdd9702af6633203eaf8515187ce6770630319e",
+    "wide": "88976032b2cafe4d4376c5b8afa8e5b7110ccff148c0ec29de92e83562248f71",
+    "dot": "28c9dfb5c894d1649690762db55095e91656e8d7f12013e4958995aa60aaa4e0"
+  },
+  "build": {
+    "source_sha256": "26ff4fc470df2aa935a8e66b0584c0d32a843c0f6f6fad6860bc9cc6ca9ca857",
+    "ui_archive_sha256": "f98a8b5391e1f106e68d86d79ea6aba031c08b05435d7d2ca2cc7c61b03ab5da",
+    "depth_patch_sha256": "9cf5291cfe1ad4aff211b655a202cf8bb447288c5c85bff43ac34c66470a03a8",
+    "graph_patch_sha256": "160d28c0d80bb1fa10e562cf54fc48d0e0d19f17d8b154f43593d2672b3ae367",
+    "dot_toolchain": {
+      "url": "https://packages.lunarg.com/vulkan/pool/main/s/shaderc/shaderc_2025.2~rc1-1lunarg24.04-1_amd64.deb",
+      "deb_sha256": "4c7a4cedbf497a24bbe3d4800ec6a794ff9c4c575e60346141e390198152e074",
+      "glslc_sha256": "90fd4c623dc7b90fb6b71a4c7d3160d3c34a53023fc54270c22230f74ca8d49d",
+      "probe": "OpSDot (PackedVectorFormat4x8Bit)",
+      "driver_packed_signed_accelerated": true
+    },
+    "integer_dot_ops_in_spirv": {
+      "mul_mat_vec_q4_k_q8_1_f32_subgroup.spv": 32,
+      "matmul_id_q4_k_q8_1.spv": 16
+    }
+  },
+  "chosen": "dot",
+  "summary": {
+    "之前": {
+      "zh": {
+        "n": 2,
+        "median": 26.878,
+        "min": 26.866,
+        "max": 26.89
+      },
+      "prose": {
+        "n": 4,
+        "median": 27.424,
+        "min": 27.3,
+        "max": 27.524
+      },
+      "edit": {
+        "n": 4,
+        "median": 41.543,
+        "min": 41.208,
+        "max": 41.737
+      },
+      "newcode": {
+        "n": 2,
+        "median": 42.844,
+        "min": 42.416,
+        "max": 43.272
+      },
+      "json": {
+        "n": 2,
+        "median": 43.508,
+        "min": 42.685,
+        "max": 44.332
+      },
+      "short_pp": {
+        "n": 5,
+        "median": 355.525,
+        "min": 350.744,
+        "max": 356.41
+      },
+      "short_ttft": {
+        "n": 5,
+        "median": 6.625,
+        "min": 6.534,
+        "max": 6.981
+      },
+      "short_tg": {
+        "n": 5,
+        "median": 35.072,
+        "min": 34.782,
+        "max": 35.161
+      },
+      "short_total": {
+        "n": 5,
+        "median": 9.263,
+        "min": 9.237,
+        "max": 9.751
+      },
+      "long_pp": {
+        "n": 2,
+        "median": 274.842,
+        "min": 273.505,
+        "max": 276.179
+      },
+      "long_ttft": {
+        "n": 2,
+        "median": 65.632,
+        "min": 65.314,
+        "max": 65.95
+      },
+      "long_tg": {
+        "n": 2,
+        "median": 33.722,
+        "min": 33.409,
+        "max": 34.034
+      },
+      "long_total": {
+        "n": 2,
+        "median": 66.559,
+        "min": 66.243,
+        "max": 66.875
+      }
+    },
+    "部署後": {
+      "zh": {
+        "n": 2,
+        "median": 26.873,
+        "min": 26.854,
+        "max": 26.893
+      },
+      "prose": {
+        "n": 4,
+        "median": 27.492,
+        "min": 27.449,
+        "max": 27.583
+      },
+      "edit": {
+        "n": 4,
+        "median": 51.065,
+        "min": 50.902,
+        "max": 51.261
+      },
+      "newcode": {
+        "n": 2,
+        "median": 43.677,
+        "min": 43.336,
+        "max": 44.019
+      },
+      "json": {
+        "n": 2,
+        "median": 51.736,
+        "min": 51.57,
+        "max": 51.902
+      },
+      "short_pp": {
+        "n": 5,
+        "median": 363.595,
+        "min": 363.399,
+        "max": 368.551
+      },
+      "short_ttft": {
+        "n": 5,
+        "median": 6.398,
+        "min": 6.311,
+        "max": 6.42
+      },
+      "short_tg": {
+        "n": 5,
+        "median": 47.973,
+        "min": 42.886,
+        "max": 48.207
+      },
+      "short_total": {
+        "n": 5,
+        "median": 8.387,
+        "min": 8.384,
+        "max": 8.614
+      },
+      "long_pp": {
+        "n": 2,
+        "median": 277.203,
+        "min": 277.191,
+        "max": 277.214
+      },
+      "long_ttft": {
+        "n": 2,
+        "median": 65.126,
+        "min": 65.121,
+        "max": 65.131
+      },
+      "long_tg": {
+        "n": 2,
+        "median": 35.587,
+        "min": 35.515,
+        "max": 35.659
+      },
+      "long_total": {
+        "n": 2,
+        "median": 66.011,
+        "min": 66.006,
+        "max": 66.016
+      }
+    }
+  },
+  "change_percent": {
+    "zh": -0.019,
+    "prose": 0.248,
+    "edit": 22.921,
+    "newcode": 1.944,
+    "json": 18.911,
+    "short_pp": 2.27,
+    "short_ttft": -3.426,
+    "short_tg": 36.784,
+    "short_total": -9.457,
+    "long_pp": 0.859,
+    "long_ttft": -0.771,
+    "long_tg": 5.531,
+    "long_total": -0.823
+  },
+  "token_comparison": {
+    "zh": {
+      "baseline": [
+        "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c"
+      ],
+      "deployed": [
+        "c0504e33f5a10398ea6fbed359222bde89663f877f98a4476a36a998d915577e"
+      ],
+      "all_equal": false
+    },
+    "prose": {
+      "baseline": [
+        "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca"
+      ],
+      "deployed": [
+        "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+        "5e7c55f1b05403815a9d7bcb1b76e662ea5909ea252758ef740a27ca01167077"
+      ],
+      "all_equal": false
+    },
+    "edit": {
+      "baseline": [
+        "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5"
+      ],
+      "deployed": [
+        "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5"
+      ],
+      "all_equal": true
+    },
+    "newcode": {
+      "baseline": [
+        "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a"
+      ],
+      "deployed": [
+        "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a"
+      ],
+      "all_equal": true
+    },
+    "json": {
+      "baseline": [
+        "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77"
+      ],
+      "deployed": [
+        "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77"
+      ],
+      "all_equal": true
+    }
+  },
+  "smoke": {
+    "boundary": [
+      {
+        "input": 7,
+        "output": 24,
+        "baseline_sha256": "e97e36fe45041ba95db384726fa53ec38bddfae2fe22a224e045819e5538de0e",
+        "deployed_sha256": "e97e36fe45041ba95db384726fa53ec38bddfae2fe22a224e045819e5538de0e",
+        "equal": true
+      },
+      {
+        "input": 8,
+        "output": 24,
+        "baseline_sha256": "1612e002c7d1975097b19f71d83659d6df0c4863fb43ee9b551f027512036114",
+        "deployed_sha256": "1612e002c7d1975097b19f71d83659d6df0c4863fb43ee9b551f027512036114",
+        "equal": true
+      },
+      {
+        "input": 9,
+        "output": 24,
+        "baseline_sha256": "d180e2d5749fe197ef82a71137290b0ff5dd98a9a348581a166a5f8aca4529b9",
+        "deployed_sha256": "d180e2d5749fe197ef82a71137290b0ff5dd98a9a348581a166a5f8aca4529b9",
+        "equal": true
+      },
+      {
+        "input": 255,
+        "output": 24,
+        "baseline_sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d",
+        "deployed_sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d",
+        "equal": true
+      },
+      {
+        "input": 256,
+        "output": 24,
+        "baseline_sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d",
+        "deployed_sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d",
+        "equal": true
+      },
+      {
+        "input": 257,
+        "output": 24,
+        "baseline_sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f",
+        "deployed_sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f",
+        "equal": true
+      },
+      {
+        "input": 511,
+        "output": 24,
+        "baseline_sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d",
+        "deployed_sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d",
+        "equal": true
+      },
+      {
+        "input": 512,
+        "output": 24,
+        "baseline_sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d",
+        "deployed_sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d",
+        "equal": true
+      },
+      {
+        "input": 513,
+        "output": 24,
+        "baseline_sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f",
+        "deployed_sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f",
+        "equal": true
+      }
+    ],
+    "sampled_0_5": {
+      "baseline": "23",
+      "deployed": "23"
+    },
+    "qa": {
+      "before": [
+        {
+          "task": "zh",
+          "answer": "12",
+          "pass": true
+        },
+        {
+          "task": "code",
+          "answer": "26",
+          "pass": true
+        },
+        {
+          "task": "select",
+          "answer": "CORAL-581",
+          "pass": true
+        },
+        {
+          "task": "json",
+          "answer": "{\"name\":\"Green\",\"count\":14}",
+          "pass": true
+        }
+      ],
+      "after": [
+        {
+          "task": "zh",
+          "answer": "12",
+          "pass": true
+        },
+        {
+          "task": "code",
+          "answer": "26",
+          "pass": true
+        },
+        {
+          "task": "select",
+          "answer": "CORAL-581",
+          "pass": true
+        },
+        {
+          "task": "json",
+          "answer": "{\"name\":\"Green\",\"count\":14}",
+          "pass": true
+        }
+      ]
+    },
+    "openai": {
+      "runtime": {
+        "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+        "n_ctx": 1048576,
+        "slots": 1
+      },
+      "long_prompt": {
+        "input_tokens": 18049,
+        "output_tokens": 98,
+        "answer": "478263",
+        "elapsed_s": 58.479806375
+      },
+      "vision": {
+        "answer": "Red"
+      },
+      "tool_call": {
+        "name": "lookup_ticket",
+        "reference": "ABC9182"
+      }
+    },
+    "multiturn": {
+      "first": {
+        "reply": "OK.",
+        "prompt_tokens": 425,
+        "cached_tokens": 0
+      },
+      "second": {
+        "reply": "PINE-741",
+        "prompt_tokens": 444,
+        "cached_tokens": 421
+      }
+    },
+    "cross_conversation_kv": [
+      {
+        "thread": "A",
+        "round": 1,
+        "prompt_tokens": 18031,
+        "cached_tokens": 10,
+        "cached_ratio": 0.0005546004104043037,
+        "prompt_ms": 65398.927,
+        "elapsed_s": 69.07463416700001,
+        "reply": "MAPLE-731"
+      },
+      {
+        "thread": "B",
+        "round": 1,
+        "prompt_tokens": 1471,
+        "cached_tokens": 10,
+        "cached_ratio": 0.006798096532970768,
+        "prompt_ms": 4060.077,
+        "elapsed_s": 8.786786833000006,
+        "reply": "CORAL-829"
+      },
+      {
+        "thread": "A",
+        "round": 2,
+        "prompt_tokens": 18143,
+        "cached_tokens": 18133,
+        "cached_ratio": 0.9994488232376123,
+        "prompt_ms": 348.179,
+        "elapsed_s": 2.6662496660000032,
+        "reply": "MAPLE-731"
+      },
+      {
+        "thread": "B",
+        "round": 2,
+        "prompt_tokens": 1631,
+        "cached_tokens": 1621,
+        "cached_ratio": 0.9938687921520539,
+        "prompt_ms": 330.487,
+        "elapsed_s": 2.1123881670000118,
+        "reply": "CORAL-829"
+      }
+    ],
+    "ui": {
+      "before": {
+        "status": 200,
+        "encoding": "gzip",
+        "compressed_bytes": 1486,
+        "html_sha256": "965e4534f513d2204d8043331723b908e00b3aa2108e842306339b7b439202c0"
+      },
+      "after": {
+        "status": 200,
+        "encoding": "gzip",
+        "compressed_bytes": 1486,
+        "html_sha256": "965e4534f513d2204d8043331723b908e00b3aa2108e842306339b7b439202c0"
+      }
+    },
+    "deployment": {
+      "managed_restart": true,
+      "pid_changed": true,
+      "health": "ok",
+      "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+      "ctx": 1048576,
+      "slots": 1,
+      "reply": "19",
+      "gzip_ui": {
+        "status": 200,
+        "encoding": "gzip",
+        "bytes": 1486
+      }
+    },
+    "audit": {
+      "active_elf": "Tanpopo-runtimes/unsloth-b12649-mix-c7059d6-vulkan-kvfix-dspark-dot/linux-amd64/bin/llama-server",
+      "sha256": "28c9dfb5c894d1649690762db55095e91656e8d7f12013e4958995aa60aaa4e0",
+      "adaptive": "TANPOPO_DSPARK_ADAPTIVE=1",
+      "command": [
+        "-md dspark-Inkling-2-Mini-Q8_0.gguf",
+        "--parallel 1",
+        "--batch-size 2048",
+        "--ubatch-size 256",
+        "--cache-ram 4096",
+        "--spec-type draft-dspark",
+        "--spec-draft-n-max 7",
+        "--fit off",
+        "--model Inkling-2-Mini-UD-Q4_K_XL.gguf",
+        "--mmproj mmproj-BF16.gguf",
+        "--ctx-size 1048576",
+        "--n-gpu-layers 99"
+      ],
+      "access_control_argument": true,
+      "profile": {
+        "id": "profile-7cb7e6e46fb3f073",
+        "name": "Inkling-2-Mini（AMD Vulkan，1M，自適應 DSpark）",
+        "context_size": 1048576,
+        "gpu_layers": 99,
+        "marker": "--tanpopo-inkling-vulkan-dspark-dot"
+      },
+      "state": {
+        "desired_running": true,
+        "startup_command_id": "profile-7cb7e6e46fb3f073"
+      },
+      "vram_bytes": 58397552640,
+      "gtt_bytes": 6743834624,
+      "logs": [
+        "0.56.534.389 I slot print_timing: id  0 | task 332 | DSpark depth 5: rounds = 4, accepted = 20",
+        "0.56.534.390 I slot print_timing: id  0 | task 332 | DSpark depth 7: rounds = 12, accepted = 84",
+        "0.57.660.282 I slot   operator(): id  0 | task 362 | DSpark adaptive depth 2 -> 0",
+        "1.06.677.921 I slot   operator(): id  0 | task 549 | DSpark adaptive depth 3 -> 5",
+        "1.07.152.215 I slot   operator(): id  0 | task 549 | DSpark adaptive depth 5 -> 7",
+        "1.09.614.575 I slot print_timing: id  0 | task 549 | DSpark depth 5: rounds = 4, accepted = 20",
+        "1.09.614.575 I slot print_timing: id  0 | task 549 | DSpark depth 7: rounds = 16, accepted = 112",
+        "1.10.676.423 I slot   operator(): id  0 | task 584 | DSpark adaptive depth 2 -> 0",
+        "1.19.716.619 I slot   operator(): id  0 | task 771 | DSpark adaptive depth 3 -> 5",
+        "1.20.196.122 I slot   operator(): id  0 | task 771 | DSpark adaptive depth 5 -> 7",
+        "1.22.662.947 I slot print_timing: id  0 | task 771 | DSpark depth 5: rounds = 4, accepted = 20",
+        "1.22.662.948 I slot print_timing: id  0 | task 771 | DSpark depth 7: rounds = 16, accepted = 112",
+        "2.50.760.202 I slot   operator(): id  0 | task 1032 | DSpark adaptive depth 3 -> 5",
+        "2.52.316.233 I slot print_timing: id  0 | task 1032 | DSpark depth 5: rounds = 8, accepted = 24",
+        "2.56.248.222 I slot   operator(): id  0 | task 1087 | DSpark adaptive depth 3 -> 5",
+        "2.58.597.049 I slot print_timing: id  0 | task 1087 | DSpark depth 5: rounds = 4, accepted = 3",
+        "4.13.981.780 I slot   operator(): id  0 | task 1198 | DSpark adaptive depth 3 -> 5",
+        "4.15.005.681 I slot   operator(): id  0 | task 1198 | DSpark adaptive depth 3 -> 5",
+        "4.15.842.158 I slot   operator(): id  0 | task 1198 | DSpark adaptive depth 3 -> 5",
+        "4.17.439.456 I slot print_timing: id  0 | task 1198 | DSpark depth 5: rounds = 12, accepted = 20",
+        "4.18.901.869 I slot   operator(): id  0 | task 1250 | DSpark adaptive depth 2 -> 0",
+        "5.25.427.271 I slot   operator(): id  0 | task 1387 | DSpark adaptive depth 3 -> 5",
+        "5.25.559.589 I slot print_timing: id  0 | task 1387 | DSpark depth 5: rounds = 1, accepted = 2",
+        "5.29.040.228 I slot   operator(): id  0 | task 1414 | DSpark adaptive depth 2 -> 0"
+      ],
+      "per_slot_context": 1048576
+    },
+    "native_policy": {
+      "macos": "C++17 嚴格警告編譯後執行通過",
+      "linux": "部署建置來源中的 C++17 策略 Smoke 通過",
+      "depth_transitions": [
+        "0.54.727.027 I slot   operator(): id  0 | task 332 | DSpark adaptive depth 5 -> 7",
+        "0.56.534.390 I slot print_timing: id  0 | task 332 | DSpark depth 7: rounds = 12, accepted = 84",
+        "0.57.660.282 I slot   operator(): id  0 | task 362 | DSpark adaptive depth 2 -> 0",
+        "1.07.152.215 I slot   operator(): id  0 | task 549 | DSpark adaptive depth 5 -> 7",
+        "1.09.614.575 I slot print_timing: id  0 | task 549 | DSpark depth 7: rounds = 16, accepted = 112",
+        "1.10.676.423 I slot   operator(): id  0 | task 584 | DSpark adaptive depth 2 -> 0",
+        "1.20.196.122 I slot   operator(): id  0 | task 771 | DSpark adaptive depth 5 -> 7",
+        "1.22.662.948 I slot print_timing: id  0 | task 771 | DSpark depth 7: rounds = 16, accepted = 112"
+      ]
+    },
+    "linux_launcher": "Linux 升級還原、重入、舊版遷移、後端、草稿配對、環境與失敗回退 Smoke 通過。"
+  },
+  "samples": {
+    "original": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.890344725763303,
+          "elapsed_s": 6.498313709,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 43.271676184167525,
+          "elapsed_s": 4.004883,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 125,
+          "accepted": 113
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 44.33208692323327,
+          "elapsed_s": 3.9805954590000003,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 117,
+          "accepted": 117
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 111.20059576561609,
+          "tg": 27.472602551557518,
+          "elapsed": 7.317753584,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 367.11504220487046,
+          "tg": 41.7372485057628,
+          "elapsed": 6.478191999999999,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 105.82621411529284,
+          "tg": 27.374666308550612,
+          "elapsed": 7.368209916999998,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 362.8127015076003,
+          "tg": 41.64783247017655,
+          "elapsed": 6.514411417000003,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        }
+      ],
+      "short": [
+        {
+          "label": "original-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 359.02780840604805,
+          "tg": 35.11309929282218,
+          "ttft": 6.610565459,
+          "total": 9.267162125
+        },
+        {
+          "label": "original-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 355.5252065072759,
+          "tg": 35.07152745731426,
+          "ttft": 6.564360583,
+          "total": 9.262554750000001
+        },
+        {
+          "label": "original-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 356.4103942789987,
+          "tg": 35.16098921556943,
+          "ttft": 6.533655834000001,
+          "total": 9.236581834
+        },
+        {
+          "label": "original-short",
+          "i": 3,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 355.69576237560614,
+          "tg": 35.10323862479553,
+          "ttft": 6.625080167,
+          "total": 9.253933209000003
+        }
+      ],
+      "long": [
+        {
+          "label": "original-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 276.1793656824052,
+          "tg": 34.03418129679013,
+          "ttft": 65.313734375,
+          "total": 66.24327141700002
+        }
+      ]
+    },
+    "reference": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.865714009574337,
+          "elapsed_s": 6.330192916,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 42.415608944091424,
+          "elapsed_s": 4.087590875000001,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 125,
+          "accepted": 113
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 42.68470126615173,
+          "elapsed_s": 4.230667874999999,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 117,
+          "accepted": 117
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 114.41092242939459,
+          "tg": 27.52419967985465,
+          "elapsed": 7.355627792,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 348.52132093131803,
+          "tg": 41.43781853967053,
+          "elapsed": 6.63067275,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 105.20912705117946,
+          "tg": 27.300054614402452,
+          "elapsed": 7.383192792,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 345.54406592196136,
+          "tg": 41.207869538042516,
+          "elapsed": 6.6672749589999984,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        }
+      ],
+      "short": [
+        {
+          "label": "reference-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 353.44786872458644,
+          "tg": 34.87029351977806,
+          "ttft": 6.6451139580000005,
+          "total": 9.368928208
+        },
+        {
+          "label": "reference-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 350.7435688067417,
+          "tg": 34.78216297457058,
+          "ttft": 6.633920207999999,
+          "total": 9.370360667000002
+        },
+        {
+          "label": "reference-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 351.07481858360075,
+          "tg": 34.905578572824794,
+          "ttft": 6.980975000000003,
+          "total": 9.75116675
+        }
+      ],
+      "long": [
+        {
+          "label": "reference-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 273.5054734721172,
+          "tg": 33.40884450661603,
+          "ttft": 65.950428667,
+          "total": 66.874548417
+        }
+      ]
+    },
+    "kernel": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.807861481250683,
+          "elapsed_s": 6.379885042,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 42.91296441138797,
+          "elapsed_s": 4.024132542,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 125,
+          "accepted": 113
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 45.21452586313535,
+          "elapsed_s": 3.948068125,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 117,
+          "accepted": 117
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 111.68457568322192,
+          "tg": 27.404182566951217,
+          "elapsed": 7.381321207999999,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 16,
+          "accepted": 4
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 354.13922774966943,
+          "tg": 44.183619721069505,
+          "elapsed": 6.310681959,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 105.5246975758099,
+          "tg": 27.426687459254854,
+          "elapsed": 7.353997459,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 356.7865528342719,
+          "tg": 44.13345123819747,
+          "elapsed": 6.326127124999999,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        }
+      ],
+      "short": [
+        {
+          "label": "kernel-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 363.27098590649496,
+          "tg": 38.02162670126768,
+          "ttft": 6.433753083,
+          "total": 8.923360958000002
+        },
+        {
+          "label": "kernel-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 353.86200723952857,
+          "tg": 37.027942454679746,
+          "ttft": 6.588839666,
+          "total": 9.142854000000002
+        },
+        {
+          "label": "kernel-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 353.37938841604085,
+          "tg": 37.023339123263945,
+          "ttft": 6.597640999999999,
+          "total": 9.218825083
+        }
+      ],
+      "long": [
+        {
+          "label": "kernel-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 273.27208909822895,
+          "tg": 34.84551633748894,
+          "ttft": 66.051039125,
+          "total": 66.9557885
+        }
+      ]
+    },
+    "wide": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 27.051498908242337,
+          "elapsed_s": 6.63253075,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 44.919340120768055,
+          "elapsed_s": 3.857643332999999,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 144,
+          "accepted": 120
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 49.78278736644358,
+          "elapsed_s": 3.6230418750000006,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 132,
+          "accepted": 132
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 108.22794773574016,
+          "tg": 27.56343558742588,
+          "elapsed": 7.309408875,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 337.3522610703839,
+          "tg": 48.687117465190624,
+          "elapsed": 6.024971040999999,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 161,
+          "accepted": 160
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 105.49973305370575,
+          "tg": 27.46725320996558,
+          "elapsed": 7.339287792000001,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 348.54961251125684,
+          "tg": 48.83697680192464,
+          "elapsed": 5.914398165999999,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 160,
+          "accepted": 160
+        }
+      ],
+      "short": [
+        {
+          "label": "wide-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 353.4984922984563,
+          "tg": 38.17904444683789,
+          "ttft": 6.652735125,
+          "total": 9.190445959
+        },
+        {
+          "label": "wide-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 352.3922879555354,
+          "tg": 38.26954002429915,
+          "ttft": 6.599467208,
+          "total": 9.088397208000002
+        },
+        {
+          "label": "wide-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 352.2586307160416,
+          "tg": 38.2395632156333,
+          "ttft": 6.632582041999998,
+          "total": 9.088095249999999
+        }
+      ],
+      "long": [
+        {
+          "label": "wide-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 271.37058821518093,
+          "tg": 34.953798970554246,
+          "ttft": 66.521727542,
+          "total": 67.4242615
+        }
+      ],
+      "qa": null,
+      "boundary": {
+        "rows": [
+          {
+            "input": 7,
+            "output": 24,
+            "sha256": "e97e36fe45041ba95db384726fa53ec38bddfae2fe22a224e045819e5538de0e"
+          },
+          {
+            "input": 8,
+            "output": 24,
+            "sha256": "1612e002c7d1975097b19f71d83659d6df0c4863fb43ee9b551f027512036114"
+          },
+          {
+            "input": 9,
+            "output": 24,
+            "sha256": "d180e2d5749fe197ef82a71137290b0ff5dd98a9a348581a166a5f8aca4529b9"
+          },
+          {
+            "input": 255,
+            "output": 24,
+            "sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d"
+          },
+          {
+            "input": 256,
+            "output": 24,
+            "sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d"
+          },
+          {
+            "input": 257,
+            "output": 24,
+            "sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f"
+          },
+          {
+            "input": 511,
+            "output": 24,
+            "sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d"
+          },
+          {
+            "input": 512,
+            "output": 24,
+            "sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d"
+          },
+          {
+            "input": 513,
+            "output": 24,
+            "sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f"
+          }
+        ],
+        "sampled_answer": "23"
+      }
+    },
+    "wave": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.967119957381772,
+          "elapsed_s": 6.454537667,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 40.14285808060585,
+          "elapsed_s": 4.301433791999999,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 144,
+          "accepted": 120
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 46.63962937041194,
+          "elapsed_s": 3.812508083999999,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 132,
+          "accepted": 132
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 108.6205194035746,
+          "tg": 27.455400426953037,
+          "elapsed": 7.309416458,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 333.92925366082704,
+          "tg": 48.33332278941475,
+          "elapsed": 6.03116025,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 160,
+          "accepted": 160
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 102.67515447943697,
+          "tg": 27.372590979111845,
+          "elapsed": 7.375052875,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 334.3086841911895,
+          "tg": 48.19705175353996,
+          "elapsed": 6.053186292000002,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 160,
+          "accepted": 160
+        }
+      ],
+      "short": [
+        {
+          "label": "wave-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 317.28947262250006,
+          "tg": 34.62519321769005,
+          "ttft": 7.358253917,
+          "total": 10.09095075
+        },
+        {
+          "label": "wave-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 332.3129035381584,
+          "tg": 37.69868197471252,
+          "ttft": 7.038040499999999,
+          "total": 9.527529166
+        },
+        {
+          "label": "wave-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 332.1804856850972,
+          "tg": 37.67356608459024,
+          "ttft": 7.019458999999999,
+          "total": 9.572183165999999
+        }
+      ],
+      "long": [
+        {
+          "label": "wave-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 248.3674999711529,
+          "tg": 33.65753136121914,
+          "ttft": 72.69594425,
+          "total": 73.618124958
+        }
+      ]
+    },
+    "dot": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.893128230663883,
+          "elapsed_s": 6.434163042,
+          "hash": "c0504e33f5a10398ea6fbed359222bde89663f877f98a4476a36a998d915577e",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 43.33575177717465,
+          "elapsed_s": 3.9786431249999996,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 144,
+          "accepted": 120
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 51.57043321109952,
+          "elapsed_s": 3.4932269999999987,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 133,
+          "accepted": 132
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 117.8053926310942,
+          "tg": 27.520868310771984,
+          "elapsed": 7.380228375000001,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 356.7515357971865,
+          "tg": 50.90246607790369,
+          "elapsed": 5.763723709,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 160,
+          "accepted": 160
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 114.95454070435783,
+          "tg": 27.464065929862812,
+          "elapsed": 7.340076249999998,
+          "hash": "5e7c55f1b05403815a9d7bcb1b76e662ea5909ea252758ef740a27ca01167077",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 357.2628362404925,
+          "tg": 51.04399671821843,
+          "elapsed": 5.766270500000003,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 160,
+          "accepted": 160
+        }
+      ],
+      "short": [
+        {
+          "label": "dot-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 340.43777069021553,
+          "tg": 34.565213278281256,
+          "ttft": 6.870362083,
+          "total": 9.614938458
+        },
+        {
+          "label": "dot-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 368.55079789659163,
+          "tg": 42.886040954814824,
+          "ttft": 6.311367666999999,
+          "total": 8.613973959
+        },
+        {
+          "label": "dot-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 365.1186423126237,
+          "tg": 47.97267476445416,
+          "ttft": 6.383575499999999,
+          "total": 8.387311792
+        }
+      ],
+      "long": [
+        {
+          "label": "dot-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 277.2138579355298,
+          "tg": 35.51457758846853,
+          "ttft": 65.131164334,
+          "total": 66.01560741700001
+        }
+      ],
+      "qa": [
+        {
+          "task": "zh",
+          "answer": "12",
+          "pass": true
+        },
+        {
+          "task": "code",
+          "answer": "26",
+          "pass": true
+        },
+        {
+          "task": "select",
+          "answer": "CORAL-581",
+          "pass": true
+        },
+        {
+          "task": "json",
+          "answer": "{\"name\":\"Green\",\"count\":14}",
+          "pass": true
+        }
+      ],
+      "boundary": {
+        "rows": [
+          {
+            "input": 7,
+            "output": 24,
+            "sha256": "e97e36fe45041ba95db384726fa53ec38bddfae2fe22a224e045819e5538de0e"
+          },
+          {
+            "input": 8,
+            "output": 24,
+            "sha256": "1612e002c7d1975097b19f71d83659d6df0c4863fb43ee9b551f027512036114"
+          },
+          {
+            "input": 9,
+            "output": 24,
+            "sha256": "d180e2d5749fe197ef82a71137290b0ff5dd98a9a348581a166a5f8aca4529b9"
+          },
+          {
+            "input": 255,
+            "output": 24,
+            "sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d"
+          },
+          {
+            "input": 256,
+            "output": 24,
+            "sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d"
+          },
+          {
+            "input": 257,
+            "output": 24,
+            "sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f"
+          },
+          {
+            "input": 511,
+            "output": 24,
+            "sha256": "22292678bd4781ac8a5b1624cec32131af54fb98764acd4d7303d614161cb03d"
+          },
+          {
+            "input": 512,
+            "output": 24,
+            "sha256": "43c84b3a3066c3900f4fc7666eb13e145d01f0b9500d35fba69c3e394ae6910d"
+          },
+          {
+            "input": 513,
+            "output": 24,
+            "sha256": "77b0510b3564704297c86d6eb631f292d3b5eb9d4114d51d6b62d1483a6e101f"
+          }
+        ],
+        "sampled_answer": "23"
+      }
+    },
+    "final": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.85350400226988,
+          "elapsed_s": 6.4712505,
+          "hash": "c0504e33f5a10398ea6fbed359222bde89663f877f98a4476a36a998d915577e",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 44.01881236690539,
+          "elapsed_s": 3.9048230000000004,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 144,
+          "accepted": 120
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 51.90218233987442,
+          "elapsed_s": 3.4832566669999996,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 133,
+          "accepted": 132
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 117.27120565460432,
+          "tg": 27.58335842552457,
+          "elapsed": 7.2600194160000004,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 354.34782720823944,
+          "tg": 51.26136506062931,
+          "elapsed": 5.714671375,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 160,
+          "accepted": 160
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 113.92155982780582,
+          "tg": 27.44899660264775,
+          "elapsed": 7.319424540999998,
+          "hash": "5e7c55f1b05403815a9d7bcb1b76e662ea5909ea252758ef740a27ca01167077",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 356.9634104710306,
+          "tg": 51.0856093175872,
+          "elapsed": 5.727096082999997,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 160,
+          "accepted": 160
+        }
+      ],
+      "short": [
+        {
+          "label": "final-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 382.28787760196747,
+          "tg": 47.17543302081678,
+          "ttft": 6.138717416,
+          "total": 8.1414425
+        },
+        {
+          "label": "final-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 363.3989012508911,
+          "tg": 48.20729746845721,
+          "ttft": 6.405983125,
+          "total": 8.383974791
+        },
+        {
+          "label": "final-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 363.5437112735845,
+          "tg": 47.919946450720886,
+          "ttft": 6.398263917,
+          "total": 8.386999
+        },
+        {
+          "label": "final-short",
+          "i": 3,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 363.59538791788196,
+          "tg": 48.03528115555695,
+          "ttft": 6.420474708999998,
+          "total": 8.390053791999998
+        }
+      ],
+      "long": [
+        {
+          "label": "final-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 277.19123122402897,
+          "tg": 35.65878454157181,
+          "ttft": 65.121372542,
+          "total": 66.00621041699999
+        }
+      ]
+    },
+    "u128": {
+      "short": [
+        {
+          "label": "u128-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 301.5082299400531,
+          "tg": 40.95316552881529,
+          "ttft": 7.779215667,
+          "total": 10.085083082999999
+        },
+        {
+          "label": "u128-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 289.22869936596584,
+          "tg": 40.98671857742434,
+          "ttft": 8.090171250000001,
+          "total": 10.413049333
+        }
+      ]
+    },
+    "u192": {
+      "short": [
+        {
+          "label": "u192-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 337.91169697360755,
+          "tg": 34.97410995492021,
+          "ttft": 6.913547417,
+          "total": 9.621301167
+        },
+        {
+          "label": "u192-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 326.86488391929026,
+          "tg": 35.02880104894666,
+          "ttft": 7.122112707999999,
+          "total": 9.837038666999998
+        }
+      ]
+    },
+    "u384": {
+      "short": [
+        {
+          "label": "u384-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 339.1285827948083,
+          "tg": 35.52627691723163,
+          "ttft": 6.8751655000000005,
+          "total": 9.553527416
+        },
+        {
+          "label": "u384-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 340.66327138939516,
+          "tg": 34.685077749340074,
+          "ttft": 6.916867,
+          "total": 9.575327332999999
+        }
+      ]
+    },
+    "quiet": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.6592624337794,
+          "elapsed_s": 6.496202625,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 40.58404266072047,
+          "elapsed_s": 4.250383542000001,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 125,
+          "accepted": 113
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 42.394957826349184,
+          "elapsed_s": 4.176555459000001,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 117,
+          "accepted": 117
+        }
+      ],
+      "short": [
+        {
+          "label": "quiet-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 362.1914581515871,
+          "tg": 35.14926784075088,
+          "ttft": 6.4545262910000005,
+          "total": 9.147603583
+        },
+        {
+          "label": "quiet-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 352.2055277139448,
+          "tg": 35.04132109469087,
+          "ttft": 6.622132416999999,
+          "total": 9.322443499999999
+        }
+      ]
+    },
+    "sampler": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 25.320745366303598,
+          "elapsed_s": 7.339020499999999,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 32.745560814067005,
+          "elapsed_s": 5.470384915999999,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 125,
+          "accepted": 113
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 43.44608914153807,
+          "elapsed_s": 4.121609917,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 117,
+          "accepted": 117
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 72.6784200151964,
+          "tg": 26.99185397152628,
+          "elapsed": 7.591706584,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 312.9541137294382,
+          "tg": 41.69783088320373,
+          "elapsed": 6.8231055409999986,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        }
+      ],
+      "short": [
+        {
+          "label": "sampler-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 344.87525772736126,
+          "tg": 34.97542332227496,
+          "ttft": 6.856358500000001,
+          "total": 9.5675885
+        },
+        {
+          "label": "sampler-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 346.9146947232929,
+          "tg": 35.200190896193156,
+          "ttft": 6.724769875,
+          "total": 9.416500542
+        }
+      ]
+    },
+    "gate2": {
+      "mixed": [
+        {
+          "task": "zh",
+          "input": 38,
+          "output": 160,
+          "tg": 26.575922982640908,
+          "elapsed_s": 6.376814541000001,
+          "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+          "drafted": 16,
+          "accepted": 1
+        },
+        {
+          "task": "newcode",
+          "input": 35,
+          "output": 160,
+          "tg": 40.237833433084354,
+          "elapsed_s": 4.288049666000001,
+          "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "drafted": 125,
+          "accepted": 113
+        },
+        {
+          "task": "json",
+          "input": 40,
+          "output": 160,
+          "tg": 42.51930349637035,
+          "elapsed_s": 4.167345707999999,
+          "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "drafted": 117,
+          "accepted": 117
+        }
+      ],
+      "decode": [
+        {
+          "i": 0,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 108.0957138411648,
+          "tg": 27.384961297594096,
+          "elapsed": 7.330549208,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 0,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 344.5372293288946,
+          "tg": 41.5975008395726,
+          "elapsed": 6.616547125,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        },
+        {
+          "i": 1,
+          "work": "prose",
+          "prompt": 33,
+          "output": 192,
+          "pp": 104.96784167032463,
+          "tg": 25.964474888886322,
+          "elapsed": 7.751485083000001,
+          "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "drafted": 20,
+          "accepted": 7
+        },
+        {
+          "i": 1,
+          "work": "edit",
+          "prompt": 687,
+          "output": 192,
+          "pp": 332.09984265138456,
+          "tg": 37.63890183478808,
+          "elapsed": 7.269563167,
+          "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "drafted": 141,
+          "accepted": 141
+        }
+      ],
+      "short": [
+        {
+          "label": "gate2-short",
+          "i": 0,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 245.70995189909962,
+          "tg": 20.65663305143915,
+          "ttft": 9.532584375,
+          "total": 14.120255833000002
+        },
+        {
+          "label": "gate2-short",
+          "i": 1,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 312.79965397886554,
+          "tg": 34.69455280912664,
+          "ttft": 7.436997833999998,
+          "total": 10.177191500000001
+        },
+        {
+          "label": "gate2-short",
+          "i": 2,
+          "prompt_n": 2320,
+          "output_n": 96,
+          "pp": 351.7564244444637,
+          "tg": 34.91309579197969,
+          "ttft": 6.623845958000001,
+          "total": 9.344447125000002
+        }
+      ],
+      "long": [
+        {
+          "label": "gate2-long",
+          "i": 0,
+          "prompt_n": 18016,
+          "output_n": 32,
+          "pp": 263.6941821944134,
+          "tg": 33.47439370854169,
+          "ttft": 68.403448833,
+          "total": 69.412299125
+        }
+      ]
+    }
+  },
+  "cache_scope": "冷提示停用 prompt cache。交錯對話沿用已開啟的 4096 MiB RAM 快取，依各次回應計算 prefix 命中率。此數值不代表所有站台流量。",
+  "selection": "採用 dot。較舊編譯器下單獨增加深度已加速規律生成。更換工具鏈後短提示與程式碼改寫又有提升。wave32 降低了首批效能，已撤回。兩種建置收錄的 shader 功能不同，無法由實測分離每個 Vulkan 指令的貢獻。",
+  "cleanup": {
+    "scratch_and_unused_candidate_bytes": 1344045056,
+    "staging_removed": true,
+    "rejected_profiles_removed": true,
+    "previous_engine_verified": true,
+    "production_engine_verified": true,
+    "provenance_verified": true,
+    "restore_repeated": 2,
+    "health": "ok"
+  }
+}

@@ -4,7 +4,7 @@
 
 - 上游：`ggml-org/llama.cpp`
 - 來源 commit：`d2bceda3de6d61429b885f4f012bc983c6dcfd50`
-- Runtime 版本：`custom-d2bceda3de6d-openloader.3-qwen4mtp2-inkling2mini1`
+- Runtime 版本：`custom-d2bceda3de6d-openloader.3-qwen4mtp2-inkling2mini1-kvfix1`
 - Runtime：`llama-server`
 - 目標平台：macOS Apple Silicon、Linux x64，以及部署時原生編譯的其他平台
 - 支援架構包含：`qwen35`、`qwen35moe`、`qwen4exp`、`inkling2`、`inkling2_loop`

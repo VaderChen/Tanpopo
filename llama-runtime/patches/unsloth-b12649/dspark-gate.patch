@@ -1,0 +1,92 @@
+--- a/tests/test-server-dspark-budget.cpp
++++ b/tests/test-server-dspark-budget.cpp
+@@ -22,5 +22,18 @@
+     a = {};
+     assert(a.cap == 2 && a.rounds[0] == 0 && a.rounds[1] == 0);
+     assert(!a.observe(0, 0));
++
++    // Truncated proposals never disable drafting. The eighth full round can.
++    for (int i = 0; i < 7; ++i) {
++        assert(!a.observe(1, 0));
++        assert(!a.observe(2, i < 4 ? 1 : 0));
++    }
++    assert(a.cap == 2 && b.cap == 2);
++    assert(a.observe(2, 0) && a.cap == 0 && a.rounds[0] == 8);
++    assert(!a.observe(0, 0) && !a.observe(2, 1));
++    a = {};
++    for (int i = 0; i < 8; ++i) { assert(!a.observe(2, i < 5 ? 1 : 0)); }
++    assert(a.cap == 2 && a.observe(2, 0) && a.cap == 0);
++    assert(b.cap == 2);
+ }
+ 
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -602,7 +602,8 @@
+     int get_n_draft_max() const {
+         GGML_ASSERT(task);
+ 
+-        if (!can_speculate()) {
++        // A partial draft may already be scheduled for replay. Finish it normally.
++        if (!can_speculate() || (dspark_adaptive && dspark_budget.cap == 0 && spec_draft.empty())) {
+             return 0;
+         }
+ 
+@@ -1566,7 +1567,7 @@
+         const bool dspark_adaptive = adaptive_requested && spec && dspark_only && !spec_params.has_synth() &&
+             spec_params.draft.n_max == 3 && spec_params.draft.n_min <= 2;
+         if (adaptive_requested) {
+-            SRV_INF("DSpark adaptive %s (per-slot 2/3, process cap %d)\n", dspark_adaptive ? "on" : "off", spec_params.draft.n_max);
++            SRV_INF("DSpark adaptive %s (per-slot 2/3 with low-acceptance cutoff, process cap %d)\n", dspark_adaptive ? "on" : "off", spec_params.draft.n_max);
+         }
+ 
+         for (int i = 0; i < params_base.n_parallel; i++) {
+--- a/tools/server/server-dspark-budget.h
++++ b/tools/server/server-dspark-budget.h
+@@ -10,12 +10,27 @@
+ 
+     // Budget-limited tails do not measure the selected depth.
+     bool observe(std::size_t proposed, std::size_t accepted) {
+-        if (proposed != static_cast<std::size_t>(cap) || accepted > proposed) {
++        if (cap == 0 || proposed != static_cast<std::size_t>(cap) || accepted > proposed) {
+             return false;
+         }
+         const unsigned arm = cap - 2;
+         ++rounds[arm];
+         accepted_tokens[arm] += static_cast<unsigned>(accepted);
++        // At depth two, eight full proposals provide a 16-token sample.
++        // At most four accepted tokens make verification more expensive than decoding.
++        if (cap == 2) {
++            poor_total -= recent[poor_next];
++            recent[poor_next] = static_cast<unsigned>(accepted);
++            poor_total += recent[poor_next];
++            poor_next = (poor_next + 1) % recent.size();
++            if (poor_seen < recent.size()) {
++                ++poor_seen;
++            }
++            if (poor_seen == recent.size() && poor_total <= 4) {
++                cap = 0;
++                return true;
++            }
++        }
+         const unsigned window = cap == 2 ? 6 : 4;
+         total -= history[next];
+         history[next] = static_cast<unsigned>(accepted);
+@@ -28,12 +43,18 @@
+             return false;
+         }
+         cap = cap == 2 ? 3 : 2;
++        recent = {};
++        poor_total = poor_next = poor_seen = 0;
+         history = {};
+         total = next = seen = 0;
+         return true;
+     }
+ 
+ private:
++    std::array<unsigned, 8> recent = {};
++    unsigned poor_total = 0;
++    unsigned poor_next = 0;
++    unsigned poor_seen = 0;
+     std::array<unsigned, 6> history = {};
+     unsigned total = 0;
+     unsigned next = 0;

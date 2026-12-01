@@ -2,7 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[최신 릴리스 · Tanpopo 1.26.1123 build 1131](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1123-build-1131)
+[최신 릴리스 · Tanpopo 1.26.1202 build 0713](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-0713)
+
+Radeon 8060S에서 Inkling-2-Mini에 적응형 DSpark를 적용한 결과, TypeScript 코드 수정은 51.1 tokens/s, 정형 JSON 생성은 51.7 tokens/s를 기록했습니다. 번체 중국어 설명문은 약 27 tokens/s였습니다. 이 하드웨어용 Linux x64 Vulkan 런타임을 별도로 내려받을 수 있습니다. [측정 결과와 설정](docs/INKLING2-MINI.md)
 
 모델 다운로드 화면의 자주 사용하는 모델 목록에서 30B급 **Inkling-2-Mini**를 선택할 수 있습니다. llama-server에서는 **UD-Q4_K_XL** 또는 **UD-Q8_K_XL**을, Apple Silicon에서는 **4-bit MLX** 또는 **8-bit MLX**를 선택하세요. 두 MLX 모델 모두 M4 Pro에서 텍스트 생성, 이미지 인식, 스트리밍을 확인했습니다. [설치 및 검증 가이드(번체 중국어)](docs/INKLING2-MINI.md)
 

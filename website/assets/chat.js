@@ -2,6 +2,7 @@
   const { api, byId, showMessage, t } = window.LlamaLoader;
   const state = {
     messages: [],
+    runtimeKey: "",
     running: false,
     waiting: false
   };
@@ -431,7 +432,7 @@
     try {
       const result = await streamChat(
         state.messages,
-        byId("chatRuntimeKey").value.trim(),
+        state.runtimeKey,
         (snapshot) => {
           latest = updateStreamingMessage(streaming, snapshot, false);
         }
@@ -461,6 +462,18 @@
   }
 
   byId("chatForm").addEventListener("submit", sendMessage);
+  const keyDialog = byId("chatKeyDialog");
+  const keyInput = byId("chatRuntimeKey");
+  byId("chatKeyButton").addEventListener("click", () => {
+    keyInput.value = state.runtimeKey;
+    keyDialog.showModal();
+  });
+  byId("chatKeyForm").addEventListener("submit", () => {
+    state.runtimeKey = keyInput.value.trim();
+  });
+  byId("chatKeyCancel").addEventListener("click", () => keyDialog.close());
+  keyDialog.addEventListener("close", () => { keyInput.value = ""; });
+
   byId("chatInput").addEventListener("input", (event) => {
     const input = event.currentTarget;
     input.style.height = "auto";

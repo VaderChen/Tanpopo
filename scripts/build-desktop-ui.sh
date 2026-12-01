@@ -46,6 +46,7 @@ trap cleanup EXIT
 
 echo "編譯 macOS 原生 UI（AppKit／WKWebView）..."
 xcrun swiftc \
+  -target "arm64-apple-macosx${MACOSX_DEPLOYMENT_TARGET:-13.0}" \
   -parse-as-library \
   -O \
   -framework AppKit \

@@ -1,0 +1,168 @@
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -5,6 +5,7 @@
+ #include "server-chat.h"
+ #include "server-common.h"
+ #include "server-decision.h"
++#include "server-dspark-budget.h"
+ #include "server-http.h"
+ #include "server-task.h"
+ #include "server-queue.h"
+@@ -26,6 +27,7 @@
+ 
+ #include <algorithm>
+ #include <cstddef>
++#include <cstdlib>
+ #include <cinttypes>
+ #include <deque>
+ #include <exception>
+@@ -308,6 +310,8 @@
+     std::vector<int32_t> spec_i_batch;
+     common_prompt_checkpoint spec_ckpt;
+     bool spec_is_replay = false;
++    bool dspark_adaptive = false;
++    server_dspark_budget dspark_budget;
+     std::mt19937 spec_synth_rng;
+ 
+     // TODO: move members that belong to the task (such as `generated`, `has_new_line`) to task_results_state
+@@ -438,6 +442,7 @@
+         SLT_DBG(*this, "%s", "\n");
+ 
+         spec_is_replay = false;
++        dspark_budget = {};
+ 
+         last_nl_pos    = 0;
+         generated      = {};
+@@ -802,6 +807,11 @@
+         const int32_t n_draft_total       = stats.n_draft_tokens;
+         const int32_t n_draft_accepted    = stats.n_draft_accepted;
+         const int32_t n_draft_verif_steps = stats.n_draft_verif_steps;
++
++        if (dspark_adaptive) {
++            SLT_INF(*this, "DSpark adaptive rounds at 2/3 = %u/%u, accepted at 2/3 = %u/%u\n",
++                    dspark_budget.rounds[0], dspark_budget.rounds[1], dspark_budget.accepted_tokens[0], dspark_budget.accepted_tokens[1]);
++        }
+ 
+         if (n_draft_total > 0) {
+             const float  draft_ratio  = (float) n_draft_accepted / n_draft_total;
+@@ -1543,10 +1553,25 @@
+         if (!spec && params_base.speculative.has_synth()) {
+             SRV_ERR("%s", "synthetic acceptance requires an initialized speculative decoding context\n");
+             return false;
++        }
++
++        const auto & spec_params = params_base.speculative;
++        const auto & types = spec_params.types;
++        const char * adaptive_env = std::getenv("TANPOPO_DSPARK_ADAPTIVE");
++        const bool adaptive_requested = adaptive_env && std::string(adaptive_env) == "1";
++        const bool dspark_only = std::find(types.begin(), types.end(), COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK) != types.end() &&
++            std::all_of(types.begin(), types.end(), [](common_speculative_type type) {
++                return type == COMMON_SPECULATIVE_TYPE_NONE || type == COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK;
++            });
++        const bool dspark_adaptive = adaptive_requested && spec && dspark_only && !spec_params.has_synth() &&
++            spec_params.draft.n_max == 3 && spec_params.draft.n_min <= 2;
++        if (adaptive_requested) {
++            SRV_INF("DSpark adaptive %s (per-slot 2/3, process cap %d)\n", dspark_adaptive ? "on" : "off", spec_params.draft.n_max);
+         }
+ 
+         for (int i = 0; i < params_base.n_parallel; i++) {
+             server_slot & slot = slots[i];
++            slot.dspark_adaptive = dspark_adaptive;
+ 
+             slot.id      = i;
+             slot.ctx_tgt = ctx_tgt;
+@@ -3855,7 +3880,7 @@
+ 
+                         common_speculative_get_draft_params(spec.get(), slot.id) = {
+                             /* .drafting = */ true,
+-                            /* .n_max    = */ n_draft_max,
++                            /* .n_max    = */ slot.dspark_adaptive ? std::min(n_draft_max, slot.dspark_budget.cap) : n_draft_max,
+                             /* .pos0     = */ slot.prompt.tokens.pos_next(),
+                             /* .id_last  = */ slot.sampled,
+                             /* .prompt   = */ &slot.spec_prompt,
+@@ -4908,6 +4933,11 @@
+ 
+                 GGML_ASSERT(accepted.size() >= 1);
+ 
++                // Observe the original verification once, before a recurrent checkpoint can schedule a replay.
++                if (slot.dspark_adaptive && !slot.spec_is_replay && slot.dspark_budget.observe(n_draft, accepted.size() - 1)) {
++                    SLT_INF(slot, "DSpark adaptive depth %zu -> %d\n", n_draft, slot.dspark_budget.cap);
++                }
++
+                 const uint32_t n_rollback = slot.spec_draft.size() + 1 - accepted.size();
+ 
+                 // the recurrent snapshots are only guaranteed for batches of up to n_rs_seq + 1 tokens, so a longer draft uses its checkpoint
+--- /dev/null
++++ b/tools/server/server-dspark-budget.h
+@@ -0,0 +1,42 @@
++#pragma once
++
++#include <array>
++#include <cstddef>
++
++struct server_dspark_budget {
++    int cap = 2;
++    std::array<unsigned, 2> rounds = {};
++    std::array<unsigned, 2> accepted_tokens = {};
++
++    // Budget-limited tails do not measure the selected depth.
++    bool observe(std::size_t proposed, std::size_t accepted) {
++        if (proposed != static_cast<std::size_t>(cap) || accepted > proposed) {
++            return false;
++        }
++        const unsigned arm = cap - 2;
++        ++rounds[arm];
++        accepted_tokens[arm] += static_cast<unsigned>(accepted);
++        const unsigned window = cap == 2 ? 6 : 4;
++        total -= history[next];
++        history[next] = static_cast<unsigned>(accepted);
++        total += history[next];
++        next = (next + 1) % window;
++        if (seen < window) {
++            ++seen;
++        }
++        if (seen < window || (cap == 2 ? total < 11 : total > 8)) {
++            return false;
++        }
++        cap = cap == 2 ? 3 : 2;
++        history = {};
++        total = next = seen = 0;
++        return true;
++    }
++
++private:
++    std::array<unsigned, 6> history = {};
++    unsigned total = 0;
++    unsigned next = 0;
++    unsigned seen = 0;
++};
++
+--- /dev/null
++++ b/tests/test-server-dspark-budget.cpp
+@@ -0,0 +1,26 @@
++#include "tools/server/server-dspark-budget.h"
++#include <cassert>
++
++int main() {
++    server_dspark_budget a, b;
++    for (int i = 0; i < 20; ++i) {
++        assert(!a.observe(1, 1));
++        assert(!a.observe(2, 3));
++        assert(!a.observe(2, 1));
++    }
++    assert(a.cap == 2 && a.rounds[0] == 20 && a.accepted_tokens[0] == 20);
++    for (int i = 0; i < 4; ++i) { assert(!a.observe(2, 2)); }
++    assert(a.observe(2, 2)); // one earlier 1/2, five recent 2/2
++    assert(a.cap == 3 && b.cap == 2);
++    for (int i = 0; i < 8; ++i) { assert(!a.observe(3, 3)); }
++    for (int i = 0; i < 3; ++i) { assert(!a.observe(3, 2)); }
++    assert(!a.observe(2, 0)); // a short tail cannot demote
++    assert(a.observe(3, 2));
++    assert(a.cap == 2 && a.rounds[1] == 12 && a.accepted_tokens[1] == 32);
++    for (int i = 0; i < 5; ++i) { assert(!a.observe(2, 2)); }
++    assert(a.observe(2, 2) && a.cap == 3);
++    a = {};
++    assert(a.cap == 2 && a.rounds[0] == 0 && a.rounds[1] == 0);
++    assert(!a.observe(0, 0));
++}
++

@@ -1,0 +1,776 @@
+{
+  "date": "2026-12-01",
+  "site": "Local_AMD1",
+  "hardware": "AMD Ryzen AI MAX+ 395、Radeon 8060S（gfx1151）",
+  "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+  "projector": "mmproj-BF16.gguf",
+  "context_per_slot": 1048576,
+  "slots": 1,
+  "port": 8080,
+  "protocol": {
+    "endpoint": "/completion",
+    "stream": true,
+    "temperature": 0,
+    "seed": 42,
+    "input_tokens": 2320,
+    "output_tokens": 96,
+    "ignore_eos": true,
+    "cache_prompt": false,
+    "warmup_excluded": 1,
+    "prompt": {
+      "prefix": "Continue counting in English with one number per line.\n",
+      "repeat_text": "The following ledger contains four fields and three notes.\n",
+      "repetitions": 192,
+      "suffix": "\nStart counting from one:"
+    },
+    "timing": "輸入與輸出吞吐量採引擎回報。首個非空文字及完整回應時間包含區網往返。各設定分別取中位數。"
+  },
+  "production": {
+    "release": "b12649-mix-c7059d6",
+    "reported_build": "b12649-189f431bf",
+    "device": "Vulkan0",
+    "executable_sha256": "f8cc953840ccdb0602bed288567ec05e69783aee2df4e365556b3cd17f28c3d9",
+    "batch_size": 2048,
+    "ubatch_size": 256,
+    "threads": "自動",
+    "cache_ram_mib": 4096,
+    "patch": "批次讀寫略過零位元組項目。跨緩衝區配置會初始化尾端張量 view，使 1M K/V 快取可完整保存與還原。"
+  },
+  "selection_method": "比較各候選設定在長短兩組請求的端到端秒數，相對原站數值取等權幾何平均。",
+  "benchmarks": [
+    {
+      "engine": "b12588 Vulkan",
+      "batch": 128,
+      "ubatch": 64,
+      "median": {
+        "input_tps": 184.778,
+        "output_tps": 19.945,
+        "first_token_s": 12.578,
+        "total_s": 17.336
+      },
+      "samples": [
+        {
+          "input_tps": 184.744,
+          "output_tps": 19.907,
+          "first_token_s": 12.594,
+          "total_s": 17.356
+        },
+        {
+          "input_tps": 184.778,
+          "output_tps": 19.976,
+          "first_token_s": 12.578,
+          "total_s": 17.336
+        },
+        {
+          "input_tps": 184.98,
+          "output_tps": 19.945,
+          "first_token_s": 12.575,
+          "total_s": 17.329
+        }
+      ]
+    },
+    {
+      "engine": "b12588 Vulkan",
+      "batch": 512,
+      "ubatch": 128,
+      "median": {
+        "input_tps": 259.707,
+        "output_tps": 20.014,
+        "first_token_s": 8.962,
+        "total_s": 13.709
+      },
+      "samples": [
+        {
+          "input_tps": 260.967,
+          "output_tps": 20.045,
+          "first_token_s": 8.915,
+          "total_s": 13.658
+        },
+        {
+          "input_tps": 258.448,
+          "output_tps": 19.982,
+          "first_token_s": 9.01,
+          "total_s": 13.759
+        }
+      ]
+    },
+    {
+      "engine": "b12588 Vulkan",
+      "batch": 1024,
+      "ubatch": 256,
+      "median": {
+        "input_tps": 293.241,
+        "output_tps": 20.008,
+        "first_token_s": 7.955,
+        "total_s": 12.695
+      },
+      "samples": [
+        {
+          "input_tps": 290.182,
+          "output_tps": 20.065,
+          "first_token_s": 8.051,
+          "total_s": 12.775
+        },
+        {
+          "input_tps": 296.301,
+          "output_tps": 19.951,
+          "first_token_s": 7.859,
+          "total_s": 12.616
+        }
+      ]
+    },
+    {
+      "engine": "b12588 Vulkan",
+      "batch": 2048,
+      "ubatch": 512,
+      "median": {
+        "input_tps": 320.759,
+        "output_tps": 19.935,
+        "first_token_s": 7.252,
+        "total_s": 12.022
+      },
+      "samples": [
+        {
+          "input_tps": 318.955,
+          "output_tps": 19.955,
+          "first_token_s": 7.292,
+          "total_s": 12.059
+        },
+        {
+          "input_tps": 322.562,
+          "output_tps": 19.916,
+          "first_token_s": 7.211,
+          "total_s": 11.985
+        }
+      ]
+    },
+    {
+      "engine": "b12588 Vulkan",
+      "batch": 2048,
+      "ubatch": 1024,
+      "median": {
+        "input_tps": 327.11,
+        "output_tps": 19.958,
+        "first_token_s": 7.109,
+        "total_s": 11.875
+      },
+      "samples": [
+        {
+          "input_tps": 328.692,
+          "output_tps": 19.935,
+          "first_token_s": 7.076,
+          "total_s": 11.847
+        },
+        {
+          "input_tps": 325.527,
+          "output_tps": 19.981,
+          "first_token_s": 7.143,
+          "total_s": 11.903
+        }
+      ]
+    },
+    {
+      "engine": "b12649 Vulkan",
+      "batch": 2048,
+      "ubatch": 512,
+      "median": {
+        "input_tps": 354.406,
+        "output_tps": 27.997,
+        "first_token_s": 6.619,
+        "total_s": 9.998
+      },
+      "samples": [
+        {
+          "input_tps": 356.059,
+          "output_tps": 28.008,
+          "first_token_s": 6.616,
+          "total_s": 9.941
+        },
+        {
+          "input_tps": 352.753,
+          "output_tps": 27.986,
+          "first_token_s": 6.622,
+          "total_s": 10.055
+        }
+      ]
+    },
+    {
+      "engine": "b12649 ROCm",
+      "batch": 2048,
+      "ubatch": 512,
+      "median": {
+        "input_tps": 366.85,
+        "output_tps": 29.87,
+        "first_token_s": 6.4,
+        "total_s": 9.572
+      },
+      "samples": [
+        {
+          "input_tps": 370.316,
+          "output_tps": 29.853,
+          "first_token_s": 6.443,
+          "total_s": 9.633
+        },
+        {
+          "input_tps": 366.85,
+          "output_tps": 29.87,
+          "first_token_s": 6.4,
+          "total_s": 9.572
+        },
+        {
+          "input_tps": 366.608,
+          "output_tps": 29.911,
+          "first_token_s": 6.376,
+          "total_s": 9.545
+        }
+      ]
+    },
+    {
+      "engine": "b12649 ROCm",
+      "batch": 2048,
+      "ubatch": 1024,
+      "median": {
+        "input_tps": 380.752,
+        "output_tps": 29.571,
+        "first_token_s": 6.13,
+        "total_s": 9.349
+      },
+      "samples": [
+        {
+          "input_tps": 382.251,
+          "output_tps": 29.562,
+          "first_token_s": 6.13,
+          "total_s": 9.339
+        },
+        {
+          "input_tps": 380.752,
+          "output_tps": 29.571,
+          "first_token_s": 6.151,
+          "total_s": 9.349
+        },
+        {
+          "input_tps": 380.346,
+          "output_tps": 29.571,
+          "first_token_s": 6.13,
+          "total_s": 9.367
+        }
+      ]
+    },
+    {
+      "engine": "b12649 ROCm",
+      "batch": 4096,
+      "ubatch": 2048,
+      "median": {
+        "input_tps": 341.975,
+        "output_tps": 29.664,
+        "first_token_s": 6.819,
+        "total_s": 10.013
+      },
+      "samples": [
+        {
+          "input_tps": 342.519,
+          "output_tps": 29.664,
+          "first_token_s": 6.819,
+          "total_s": 10.008
+        },
+        {
+          "input_tps": 341.975,
+          "output_tps": 29.718,
+          "first_token_s": 6.816,
+          "total_s": 10.013
+        },
+        {
+          "input_tps": 334.946,
+          "output_tps": 29.641,
+          "first_token_s": 7.017,
+          "total_s": 10.243
+        }
+      ]
+    },
+    {
+      "engine": "b12649 ROCm（複測）",
+      "batch": 2048,
+      "ubatch": 1024,
+      "median": {
+        "input_tps": 378.358,
+        "output_tps": 29.581,
+        "first_token_s": 6.211,
+        "total_s": 9.409
+      },
+      "samples": [
+        {
+          "input_tps": 377.89,
+          "output_tps": 29.562,
+          "first_token_s": 6.197,
+          "total_s": 9.392
+        },
+        {
+          "input_tps": 378.777,
+          "output_tps": 29.581,
+          "first_token_s": 6.211,
+          "total_s": 9.409
+        },
+        {
+          "input_tps": 378.358,
+          "output_tps": 29.588,
+          "first_token_s": 6.234,
+          "total_s": 9.411
+        }
+      ]
+    },
+    {
+      "engine": "b12649 Vulkan",
+      "batch": 2048,
+      "ubatch": 1024,
+      "median": {
+        "input_tps": 336.283,
+        "output_tps": 27.878,
+        "first_token_s": 6.969,
+        "total_s": 10.439
+      },
+      "samples": [
+        {
+          "input_tps": 337.663,
+          "output_tps": 27.88,
+          "first_token_s": 6.901,
+          "total_s": 10.351
+        },
+        {
+          "input_tps": 336.165,
+          "output_tps": 27.878,
+          "first_token_s": 6.969,
+          "total_s": 10.439
+        },
+        {
+          "input_tps": 336.283,
+          "output_tps": 27.863,
+          "first_token_s": 6.975,
+          "total_s": 10.534
+        }
+      ]
+    },
+    {
+      "engine": "b12649 Vulkan",
+      "batch": 2048,
+      "ubatch": 256,
+      "median": {
+        "input_tps": 362.974,
+        "output_tps": 28.113,
+        "first_token_s": 6.421,
+        "total_s": 9.797
+      },
+      "samples": [
+        {
+          "input_tps": 363.447,
+          "output_tps": 28.108,
+          "first_token_s": 6.414,
+          "total_s": 9.785
+        },
+        {
+          "input_tps": 362.5,
+          "output_tps": 28.118,
+          "first_token_s": 6.429,
+          "total_s": 9.809
+        }
+      ]
+    },
+    {
+      "engine": "b12649 Vulkan（正式設定複測）",
+      "batch": 2048,
+      "ubatch": 256,
+      "median": {
+        "input_tps": 362.595,
+        "output_tps": 28.114,
+        "first_token_s": 6.438,
+        "total_s": 9.812
+      },
+      "samples": [
+        {
+          "input_tps": 362.665,
+          "output_tps": 28.12,
+          "first_token_s": 6.438,
+          "total_s": 9.83
+        },
+        {
+          "input_tps": 362.595,
+          "output_tps": 28.114,
+          "first_token_s": 6.432,
+          "total_s": 9.801
+        },
+        {
+          "input_tps": 362.412,
+          "output_tps": 28.103,
+          "first_token_s": 6.438,
+          "total_s": 9.812
+        }
+      ]
+    }
+  ],
+  "long_prompt_protocol": {
+    "input_tokens": 18016,
+    "output_tokens": 32,
+    "repeat_text_count": 1500,
+    "runs_per_setting": 1,
+    "method": "使用與短提示相同的提示範本與採樣參數，各設定執行一次固定輸出的冷提示。"
+  },
+  "long_prompt_benchmarks": [
+    {
+      "engine": "b12649 Vulkan",
+      "batch": 2048,
+      "ubatch": 256,
+      "input_tps": 274.882,
+      "output_tps": 25.431,
+      "first_token_s": 65.668,
+      "total_s": 66.888
+    },
+    {
+      "engine": "b12588 Vulkan",
+      "batch": 128,
+      "ubatch": 64,
+      "input_tps": 165.514,
+      "output_tps": 18.564,
+      "first_token_s": 109.037,
+      "total_s": 110.678
+    },
+    {
+      "engine": "b12649 ROCm",
+      "batch": 2048,
+      "ubatch": 1024,
+      "input_tps": 168.473,
+      "output_tps": 24.636,
+      "first_token_s": 107.086,
+      "total_s": 108.408
+    },
+    {
+      "engine": "b12649 ROCm",
+      "batch": 2048,
+      "ubatch": 512,
+      "input_tps": 197.777,
+      "output_tps": 24.903,
+      "first_token_s": 91.182,
+      "total_s": 92.573
+    },
+    {
+      "engine": "b12649 Vulkan",
+      "batch": 2048,
+      "ubatch": 512,
+      "input_tps": 253.298,
+      "output_tps": 25.412,
+      "first_token_s": 71.216,
+      "total_s": 72.455
+    },
+    {
+      "engine": "b12649 Vulkan",
+      "batch": 2048,
+      "ubatch": 1024,
+      "input_tps": 240.679,
+      "output_tps": 25.354,
+      "first_token_s": 74.985,
+      "total_s": 76.598
+    },
+    {
+      "engine": "b12649 Vulkan（4 GiB 快取正式設定）",
+      "batch": 2048,
+      "ubatch": 256,
+      "input_tps": 279.1212761494154,
+      "output_tps": 25.450327118801308,
+      "first_token_s": 64.74316,
+      "total_s": 65.95779433300001
+    }
+  ],
+  "relative_to_original": {
+    "input_gain_pct": 96.233,
+    "output_gain_pct": 40.958,
+    "first_token_time_reduction_pct": 48.815,
+    "total_time_reduction_pct": 43.401
+  },
+  "smoke": {
+    "runtime": {
+      "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+      "n_ctx": 1048576,
+      "slots": 1
+    },
+    "long_prompt": {
+      "input_tokens": 18049,
+      "output_tokens": 100,
+      "answer": "478263",
+      "elapsed_s": 59.76518725
+    },
+    "vision": {
+      "answer": "Red"
+    },
+    "tool_call": {
+      "name": "lookup_ticket",
+      "reference": "ABC9182"
+    },
+    "multi_turn": {
+      "first": {
+        "reply": "OK",
+        "prompt_tokens": 425,
+        "cached_tokens": 0
+      },
+      "second": {
+        "reply": "PINE-741",
+        "prompt_tokens": 443,
+        "cached_tokens": 421
+      }
+    }
+  },
+  "after_application_update": "Linux 版 Tanpopo 更新會替換安裝目錄。執行站台上的 Tanpopo-runtimes/restore-inkling-runtimes.sh，再啟動儲存的設定。",
+  "observed_variation": {
+    "note": "啟用跨對話 RAM 快取前，另一次啟動曾測得較低速度。重新載入後，單獨插入圖片或長提示都未重現該降速。",
+    "prior_mixed_session": [
+      {
+        "label": "final",
+        "i": 1,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 307.07884236041446,
+        "tg": 21.92533523260588,
+        "ttft": 7.579296874999998,
+        "total": 11.910921
+      },
+      {
+        "label": "final",
+        "i": 2,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 307.1197371160954,
+        "tg": 22.011544707648454,
+        "ttft": 7.585816625,
+        "total": 11.919945916999998
+      },
+      {
+        "label": "final",
+        "i": 3,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 306.7419771107021,
+        "tg": 22.061792992106287,
+        "ttft": 7.586591666,
+        "total": 12.051106374999996
+      }
+    ],
+    "fresh_session": [
+      {
+        "label": "restart",
+        "i": 1,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 364.15737123583705,
+        "tg": 28.091216615806776,
+        "ttft": 6.406900459,
+        "total": 9.799078750000001
+      },
+      {
+        "label": "restart",
+        "i": 2,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 363.12610884548593,
+        "tg": 28.087088897410283,
+        "ttft": 6.450104749999999,
+        "total": 9.826690541
+      },
+      {
+        "label": "restart",
+        "i": 3,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 363.4032842885096,
+        "tg": 28.11590857298446,
+        "ttft": 6.463104875000001,
+        "total": 9.793168834
+      }
+    ],
+    "after_image": [
+      {
+        "label": "afterVision",
+        "i": 1,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 363.9119784764888,
+        "tg": 28.05813764259071,
+        "ttft": 6.395446458,
+        "total": 9.788892333
+      },
+      {
+        "label": "afterVision",
+        "i": 2,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 363.30500441681795,
+        "tg": 28.099085064212325,
+        "ttft": 6.419658082999998,
+        "total": 9.798352707999998
+      }
+    ],
+    "after_long_prompt": [
+      {
+        "label": "afterLong",
+        "i": 1,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 361.97773400066217,
+        "tg": 28.046598685647822,
+        "ttft": 6.442438709,
+        "total": 9.820908792
+      },
+      {
+        "label": "afterLong",
+        "i": 2,
+        "prompt_n": 2320,
+        "output_n": 96,
+        "pp": 361.5131256533922,
+        "tg": 28.104579803989786,
+        "ttft": 6.451892333,
+        "total": 9.826805958000001
+      }
+    ]
+  },
+  "kv_cache": {
+    "method": "依序送出 A、B、A 追問、B 追問四次聊天請求。回傳上一輪 assistant 與推理欄位。命中率以追問的 cached_tokens 總和除以 prompt_tokens 總和，包含新加入的 token。",
+    "disabled": {
+      "second_turn_input_tokens": 3156,
+      "second_turn_cached_tokens": 20,
+      "second_turn_token_hit_pct": 0.63,
+      "requests": [
+        {
+          "thread": "A",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 0,
+          "cached_ratio": 0,
+          "prompt_ms": 4446.941,
+          "elapsed_s": 7.986700125,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 10,
+          "cached_ratio": 0.006798096532970768,
+          "prompt_ms": 4200.307,
+          "elapsed_s": 8.652084042000002,
+          "reply": "CORAL-829"
+        },
+        {
+          "thread": "A",
+          "round": 2,
+          "prompt_tokens": 1565,
+          "cached_tokens": 10,
+          "cached_ratio": 0.006389776357827476,
+          "prompt_ms": 4880.03,
+          "elapsed_s": 6.813627749999999,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 2,
+          "prompt_tokens": 1591,
+          "cached_tokens": 10,
+          "cached_ratio": 0.006285355122564425,
+          "prompt_ms": 5131.368,
+          "elapsed_s": 6.824224875,
+          "reply": "CORAL-829"
+        }
+      ]
+    },
+    "enabled": {
+      "second_turn_input_tokens": 3148,
+      "second_turn_cached_tokens": 3128,
+      "second_turn_token_hit_pct": 99.36,
+      "requests": [
+        {
+          "thread": "A",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 0,
+          "cached_ratio": 0,
+          "prompt_ms": 4012.874,
+          "elapsed_s": 6.771229709,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 10,
+          "cached_ratio": 0.006798096532970768,
+          "prompt_ms": 3810.419,
+          "elapsed_s": 7.879352500000001,
+          "reply": "CORAL-829"
+        },
+        {
+          "thread": "A",
+          "round": 2,
+          "prompt_tokens": 1557,
+          "cached_tokens": 1547,
+          "cached_ratio": 0.993577392421323,
+          "prompt_ms": 323.764,
+          "elapsed_s": 2.528617083000001,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 2,
+          "prompt_tokens": 1591,
+          "cached_tokens": 1581,
+          "cached_ratio": 0.9937146448774355,
+          "prompt_ms": 318.535,
+          "elapsed_s": 3.6055813330000017,
+          "reply": "CORAL-829"
+        }
+      ]
+    },
+    "mixed_long_and_short": {
+      "second_turn_input_tokens": 19764,
+      "second_turn_cached_tokens": 19744,
+      "second_turn_token_hit_pct": 99.9,
+      "requests": [
+        {
+          "thread": "A",
+          "round": 1,
+          "prompt_tokens": 18031,
+          "cached_tokens": 1211,
+          "cached_ratio": 0.06716210969996118,
+          "prompt_ms": 62018.876,
+          "elapsed_s": 67.517662292,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 1467,
+          "cached_ratio": 0.9972807613868117,
+          "prompt_ms": 141.585,
+          "elapsed_s": 4.346018499999991,
+          "reply": "CORAL-829"
+        },
+        {
+          "thread": "A",
+          "round": 2,
+          "prompt_tokens": 18173,
+          "cached_tokens": 18163,
+          "cached_ratio": 0.9994497331205635,
+          "prompt_ms": 336.892,
+          "elapsed_s": 3.8380466250000027,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 2,
+          "prompt_tokens": 1591,
+          "cached_tokens": 1581,
+          "cached_ratio": 0.9937146448774355,
+          "prompt_ms": 317.954,
+          "elapsed_s": 3.330221749999997,
+          "reply": "CORAL-829"
+        }
+      ]
+    },
+    "limits": "快取在程序 RAM 內，重新啟動清空。超過 4096 MiB 的單筆快照略過；空間不足時淘汰舊狀態。命中率取決於輸入前綴、切換次數和工作量。"
+  }
+}

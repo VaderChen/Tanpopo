@@ -40,7 +40,8 @@ case "$(uname -s):$(uname -m)" in
   Darwin:arm64)
     PLATFORM="darwin-arm64"
     BACKEND="metal"
-    PLATFORM_ARGS=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON)
+    PLATFORM_ARGS=(-DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON
+      "-DCMAKE_OSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-13.3}")
     ;;
   Linux:x86_64|Linux:amd64)
     PLATFORM="linux-amd64"

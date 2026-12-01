@@ -1,0 +1,243 @@
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -3582,6 +3582,13 @@
+         }
+     ).set_examples({LLAMA_EXAMPLE_SERVER}).set_env("LLAMA_ARG_API_KEY_FILE"));
+     add_opt(common_arg(
++        {"--openloader-access-control"}, "FNAME",
++        "path to an OpenLoader access-control snapshot; enables hot-reloaded API key and IP allowlist checks",
++        [](common_params & params, const std::string & value) {
++            params.openloader_access_control = value;
++        }
++    ).set_examples({LLAMA_EXAMPLE_SERVER}).set_env("OPENLOADER_ACCESS_CONTROL"));
++    add_opt(common_arg(
+         {"--ssl-key-file"}, "FNAME",
+         "path to file a PEM-encoded SSL private key",
+         [](common_params & params, const std::string & value) {
+--- a/common/common.h
++++ b/common/common.h
+@@ -706,6 +706,7 @@
+     int sleep_idle_seconds = -1;   // if >0, server will sleep after this many seconds of idle time
+ 
+     std::vector<std::string> api_keys;
++    std::string openloader_access_control;
+ 
+     std::string ssl_file_key  = "";                                                                         // NOLINT
+     std::string ssl_file_cert = "";                                                                         // NOLINT
+--- a/ggml/src/ggml-backend.cpp
++++ b/ggml/src/ggml-backend.cpp
+@@ -71,8 +71,11 @@
+             this_size = GGML_PAD(ggml_backend_buft_get_alloc_size(buft, t), alignment);
+         }
+ 
+-        // flush the current buffer if adding this tensor would exceed max_size
+-        if (cur_buf_size > 0 && (cur_buf_size + this_size) > max_size) {
++        // An oversized tensor may exceed the preferred block size on its own.
++        // Keep its zero-cost views in the plan even when they are the final
++        // entries: those views still need initialization against their backing buffer.
++        if (this_size > 0 && cur_buf_size > 0 &&
++                (cur_buf_size > max_size || this_size > max_size - cur_buf_size)) {
+             plan.push_back({ cur_buf_size, first, i });
+             cur_buf_size = this_size;
+             first        = i;
+@@ -601,12 +604,50 @@
+ 
+     buf->iface.get_tensor_2d(buf, tensor, data, offset, size, n_copies, stride_tensor, stride_data);
+ }
++
++// Empty tensor ranges carry no state payload. Some recurrent models create
++// zero-width tensors with a valid buffer but no data pointer. Like scalar
++// get/set, accept these transfers while still batching every nonempty range.
++template <typename Tensor, typename Data>
++static bool ggml_backend_tensor_batch_filter_empty(
++        Tensor * const * tensors, Data * data, const size_t * offsets, const size_t * sizes,
++        const size_t * data_offsets, size_t n_tensors,
++        void (*transfer)(Tensor * const *, Data *, const size_t *, const size_t *, const size_t *, size_t)) {
++    if (std::find(sizes, sizes + n_tensors, 0) == sizes + n_tensors) {
++        return false;
++    }
+ 
++    std::vector<Tensor *> nonempty;
++    std::vector<size_t> src_offsets, lengths, host_offsets;
++    for (size_t i = 0; i < n_tensors; ++i) {
++        if (sizes[i] == 0) {
++            GGML_ASSERT(tensors[i] != nullptr);
++            const ggml_tensor * storage = tensors[i]->view_src ? tensors[i]->view_src : tensors[i];
++            GGML_ASSERT(storage->buffer != nullptr && "tensor buffer not set");
++            continue;
++        }
++
++        nonempty.push_back(tensors[i]);
++        src_offsets.push_back(offsets[i]);
++        lengths.push_back(sizes[i]);
++        host_offsets.push_back(data_offsets[i]);
++    }
++
++    if (!nonempty.empty()) {
++        transfer(nonempty.data(), data, src_offsets.data(), lengths.data(), host_offsets.data(), nonempty.size());
++    }
++    return true;
++}
++
+ void ggml_backend_tensor_set_n(struct ggml_tensor * const * tensors, const void * data,
+         const size_t * offsets, const size_t * sizes, const size_t * data_offsets, size_t n_tensors) {
+     if (n_tensors == 0) {
+         return;
+     }
++    if (ggml_backend_tensor_batch_filter_empty(tensors, data, offsets, sizes, data_offsets, n_tensors,
++                ggml_backend_tensor_set_n)) {
++        return;
++    }
+ 
+     std::vector<const void *> data_ptrs(n_tensors);
+     for (size_t i = 0; i < n_tensors; i++) {
+@@ -681,6 +722,10 @@
+     if (n_tensors == 0) {
+         return;
+     }
++    if (ggml_backend_tensor_batch_filter_empty(tensors, data, offsets, sizes, data_offsets, n_tensors,
++                ggml_backend_tensor_get_n)) {
++        return;
++    }
+ 
+     std::vector<void *> data_ptrs(n_tensors);
+     for (size_t i = 0; i < n_tensors; i++) {
+--- a/tools/server/CMakeLists.txt
++++ b/tools/server/CMakeLists.txt
+@@ -48,6 +48,7 @@
+     server.cpp
+     server-connect.cpp
+     server-connect.h
++    openloader-access-control.cpp
+     server-http.cpp
+     server-http.h
+     server-models.cpp
+@@ -59,7 +60,7 @@
+ 
+ target_include_directories(${TARGET} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+ target_include_directories(${TARGET} PRIVATE ../mtmd ${PROJECT_SOURCE_DIR})
+-target_link_libraries(${TARGET} PUBLIC server-context llama-ui cpp-httplib ${CMAKE_THREAD_LIBS_INIT})
++target_link_libraries(${TARGET} PUBLIC server-context llama-ui cpp-httplib vendor::hash ${CMAKE_THREAD_LIBS_INIT})
+ 
+ add_dependencies(${TARGET} llama-ui-assets)
+ 
+--- a/tools/server/server-http.cpp
++++ b/tools/server/server-http.cpp
+@@ -1,5 +1,6 @@
+ #include "common.h"
+ #include "http.h"
++#include "openloader-access-control.h"
+ #include "server-http.h"
+ #include "server-common.h"
+ #include "ui.h"
+@@ -165,6 +166,32 @@
+         return req.method == "GET" && req.get_header_value("Sec-Fetch-Mode") == "navigate" && is_frontend_path;
+     }
+     return true;
++}
++
++// For Google Cloud Platform deployment compatibility
++static std::string openloader_trim(std::string value) {
++    const auto first = std::find_if_not(value.begin(), value.end(), [](unsigned char c) { return std::isspace(c); });
++    const auto last = std::find_if_not(value.rbegin(), value.rend(), [](unsigned char c) { return std::isspace(c); }).base();
++    return first < last ? std::string(first, last) : std::string();
++}
++
++static std::string openloader_request_api_key(const httplib::Request & req) {
++    std::string key = openloader_trim(req.get_header_value("X-OpenLoader-Key"));
++    if (!key.empty()) {
++        return key;
++    }
++    std::string authorization = openloader_trim(req.get_header_value("Authorization"));
++    static const std::string bearer = "bearer ";
++    if (authorization.size() > bearer.size()) {
++        std::string scheme = authorization.substr(0, bearer.size());
++        std::transform(scheme.begin(), scheme.end(), scheme.begin(), [](unsigned char c) {
++            return static_cast<char>(std::tolower(c));
++        });
++        if (scheme == bearer) {
++            return openloader_trim(authorization.substr(bearer.size()));
++        }
++    }
++    return openloader_trim(req.get_header_value("X-Api-Key"));
+ }
+ 
+ // For Google Cloud Platform deployment compatibility
+@@ -343,6 +370,55 @@
+         endpoints.insert(frontend_paths.begin(), frontend_paths.end());
+         return endpoints;
+     }();
++
++    const auto openloader_access = std::make_shared<openloader_access_control>(params.openloader_access_control);
++    auto middleware_validate_openloader_access = [openloader_access](
++        const httplib::Request & req,
++        httplib::Response & res,
++        bool validate_api_key) {
++        const auto decision = openloader_access->authorize(
++            req.remote_addr,
++            openloader_request_api_key(req),
++            validate_api_key);
++        if (decision == openloader_access_decision::allowed) {
++            return true;
++        }
++
++        int status = 503;
++        std::string message = "OpenLoader access-control policy is unavailable";
++        std::string code = "access_control_unavailable";
++        std::string type = "server_error";
++        if (decision == openloader_access_decision::invalid_api_key) {
++            status = 401;
++            message = "Invalid or missing OpenLoader API key";
++            code = "invalid_api_key";
++            type = "authentication_error";
++            res.set_header("WWW-Authenticate", "Bearer realm=\"OpenLoader Model API\"");
++        } else if (decision == openloader_access_decision::ip_not_allowed) {
++            status = 403;
++            message = "Client IP is not in the OpenLoader allowlist";
++            code = "ip_not_allowed";
++            type = "permission_error";
++        }
++        res.status = status;
++        res.set_header("Cache-Control", "no-store");
++        res.set_content(
++            safe_json_to_str(json {
++                {"error", {
++                    {"message", message},
++                    {"type", type},
++                    {"code", code}
++                }}
++            }),
++            "application/json; charset=utf-8"
++        );
++        if (decision == openloader_access_decision::policy_unavailable) {
++            SRV_ERR("OpenLoader access-control snapshot unavailable: %s\n", openloader_access->last_error().c_str());
++        } else {
++            SRV_WRN("OpenLoader access denied for %s\n", req.remote_addr.c_str());
++        }
++        return false;
++    };
+ 
+     auto middleware_validate_api_key = [api_keys = params.api_keys](const httplib::Request & req, httplib::Response & res) {
+         // If API key is not set, skip validation
+@@ -421,7 +497,7 @@
+     const bool managed_by_router = std::getenv(SERVER_ENV_ROUTER_PORT) != nullptr;
+ 
+     // register server middlewares
+-    srv->set_pre_routing_handler([&params, managed_by_router, middleware_validate_api_key, middleware_server_state](const httplib::Request & req, httplib::Response & res) {
++    srv->set_pre_routing_handler([&params, managed_by_router, middleware_validate_openloader_access, middleware_validate_api_key, middleware_server_state](const httplib::Request & req, httplib::Response & res) {
+         if (managed_by_router && (req.has_header("Origin") || req.has_header("Sec-Fetch-Site") || req.has_header("Sec-Fetch-Mode"))) {
+             SRV_WRN("rejected browser request on router child: %s %s\n", req.method.c_str(), req.path.c_str());
+             res.status = 403;
+@@ -445,6 +521,12 @@
+         } else {
+             res.set_header("Access-Control-Allow-Origin", params.cors_origins);
+         }
++        // CORS preflight has no API key, but its actual peer IP must still pass the allowlist.
++        const bool validate_openloader_api_key = req.method != "OPTIONS"
++            && get_public_endpoints.find(req.path) == get_public_endpoints.end();
++        if (!middleware_validate_openloader_access(req, res, validate_openloader_api_key)) {
++            return httplib::Server::HandlerResponse::Handled;
++        }
+         // If this is OPTIONS request, skip validation because browsers don't include Authorization header
+         if (req.method == "OPTIONS") {
+             res.set_header("Access-Control-Allow-Credentials", params.cors_credentials ? "true" : "false");

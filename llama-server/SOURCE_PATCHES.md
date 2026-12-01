@@ -1,6 +1,6 @@
 # Tanpopo 原生引擎修補記錄
 
-更新日期：2026-11-23。
+更新日期：2026-12-01。
 
 以 `ggml-org/llama.cpp` 的 `d2bceda3de6d61429b885f4f012bc983c6dcfd50` 固定快照為基礎。升級原因是 Inkling 的循環層、相對注意力、Tokenizer、視覺投影與聊天解析依賴新的 GGML／模型介面，無法僅新增一個模型檔。
 
@@ -12,6 +12,8 @@
 - 額外移植 [#32807](https://github.com/ggml-org/llama.cpp/pull/32807)：Inkling 循環層可能在每次迭代選取不同專家，停用不適用的稀疏專家複製捷徑，避免重用不完整 GPU 權重。這是正確性修正，未宣稱 CPU offload 速度已最佳化。
 
 ## 保留的本地契約
+
+- GGML 批次張量傳輸會略過零位元組的項目。Inkling 的循環狀態含有寬度為零的張量，保存與還原對話快取時仍會傳輸同批的其他張量。分段配置緩衝區時，也會初始化最後一個大型張量的 view，讓 1M 視窗的 K/V 資料可以讀回與還原。詳見 [Local_AMD1 效能與快取驗證](../docs/validation/local-amd1-token-performance-2026-12-01.json)。
 
 - `common/arg.cpp`、`common/common.h` 與 `tools/server/openloader-access-control.*`：Tanpopo API 金鑰、IP 白名單及兩者組合的驗證。
 - `tools/server/server-http.cpp`：保留上游 Router 子程序的瀏覽器來源檢查，同時接回 Tanpopo 存取驗證。

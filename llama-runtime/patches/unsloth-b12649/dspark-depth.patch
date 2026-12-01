@@ -1,0 +1,123 @@
+--- a/tools/server/server-dspark-budget.h
++++ b/tools/server/server-dspark-budget.h
+@@ -1,15 +1,16 @@
+ #pragma once
+ 
++#include <algorithm>
+ #include <array>
+ #include <cstddef>
+ 
+ struct server_dspark_budget {
+     int cap = 2;
+-    std::array<unsigned, 2> rounds = {};
+-    std::array<unsigned, 2> accepted_tokens = {};
++    std::array<unsigned, 6> rounds = {};
++    std::array<unsigned, 6> accepted_tokens = {};
+ 
+     // Budget-limited tails do not measure the selected depth.
+-    bool observe(std::size_t proposed, std::size_t accepted) {
++    bool observe(std::size_t proposed, std::size_t accepted, int limit = 3) {
+         if (cap == 0 || proposed != static_cast<std::size_t>(cap) || accepted > proposed) {
+             return false;
+         }
+@@ -39,10 +40,22 @@
+         if (seen < window) {
+             ++seen;
+         }
+-        if (seen < window || (cap == 2 ? total < 11 : total > 8)) {
++        if (seen < window) {
+             return false;
+         }
+-        cap = cap == 2 ? 3 : 2;
++        int next_cap = cap;
++        if (cap == 2 && total >= 11) {
++            next_cap = 3;
++        } else if (cap > 2 && total * 3 <= static_cast<unsigned>(cap) * window * 2) {
++            next_cap = cap == 3 ? 2 : std::max(3, cap - 2);
++        } else if (cap >= 3 && cap < limit && total + 1 >= static_cast<unsigned>(cap) * window) {
++            // Allow one rejection over four full blocks before spending more on verification.
++            next_cap = std::min(cap + 2, limit);
++        }
++        if (cap == next_cap) {
++            return false;
++        }
++        cap = next_cap;
+         recent = {};
+         poor_total = poor_next = poor_seen = 0;
+         history = {};
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -311,6 +311,7 @@
+     common_prompt_checkpoint spec_ckpt;
+     bool spec_is_replay = false;
+     bool dspark_adaptive = false;
++    int dspark_limit = 3;
+     server_dspark_budget dspark_budget;
+     std::mt19937 spec_synth_rng;
+ 
+@@ -812,6 +813,12 @@
+         if (dspark_adaptive) {
+             SLT_INF(*this, "DSpark adaptive rounds at 2/3 = %u/%u, accepted at 2/3 = %u/%u\n",
+                     dspark_budget.rounds[0], dspark_budget.rounds[1], dspark_budget.accepted_tokens[0], dspark_budget.accepted_tokens[1]);
++            for (int depth = 4; depth <= dspark_limit; ++depth) {
++                if (dspark_budget.rounds[depth - 2]) {
++                    SLT_INF(*this, "DSpark depth %d: rounds = %u, accepted = %u\n", depth,
++                            dspark_budget.rounds[depth - 2], dspark_budget.accepted_tokens[depth - 2]);
++                }
++            }
+         }
+ 
+         if (n_draft_total > 0) {
+@@ -1565,14 +1572,18 @@
+                 return type == COMMON_SPECULATIVE_TYPE_NONE || type == COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK;
+             });
+         const bool dspark_adaptive = adaptive_requested && spec && dspark_only && !spec_params.has_synth() &&
+-            spec_params.draft.n_max == 3 && spec_params.draft.n_min <= 2;
++            spec_params.draft.n_max >= 3 && spec_params.draft.n_max <= 7 &&
++            common_speculative_n_max(spec.get()) >= 3 && spec_params.draft.n_min <= 2;
+         if (adaptive_requested) {
+-            SRV_INF("DSpark adaptive %s (per-slot 2/3 with low-acceptance cutoff, process cap %d)\n", dspark_adaptive ? "on" : "off", spec_params.draft.n_max);
++            SRV_INF("DSpark adaptive %s (per-slot depths with low-acceptance cutoff, process cap %d)\n", dspark_adaptive ? "on" : "off", spec_params.draft.n_max);
+         }
+ 
+         for (int i = 0; i < params_base.n_parallel; i++) {
+             server_slot & slot = slots[i];
+             slot.dspark_adaptive = dspark_adaptive;
++            if (dspark_adaptive) {
++                slot.dspark_limit = std::min(spec_params.draft.n_max, common_speculative_n_max(spec.get()));
++            }
+ 
+             slot.id      = i;
+             slot.ctx_tgt = ctx_tgt;
+@@ -4935,7 +4946,7 @@
+                 GGML_ASSERT(accepted.size() >= 1);
+ 
+                 // Observe the original verification once, before a recurrent checkpoint can schedule a replay.
+-                if (slot.dspark_adaptive && !slot.spec_is_replay && slot.dspark_budget.observe(n_draft, accepted.size() - 1)) {
++                if (slot.dspark_adaptive && !slot.spec_is_replay && slot.dspark_budget.observe(n_draft, accepted.size() - 1, slot.dspark_limit)) {
+                     SLT_INF(slot, "DSpark adaptive depth %zu -> %d\n", n_draft, slot.dspark_budget.cap);
+                 }
+ 
+--- a/tests/test-server-dspark-budget.cpp
++++ b/tests/test-server-dspark-budget.cpp
+@@ -35,5 +35,20 @@
+     for (int i = 0; i < 8; ++i) { assert(!a.observe(2, i < 5 ? 1 : 0)); }
+     assert(a.cap == 2 && a.observe(2, 0) && a.cap == 0);
+     assert(b.cap == 2);
++
++    for (int limit = 3; limit <= 7; ++limit) {
++        a = {};
++        for (int i = 0; i < 25; ++i) {
++            const int depth = a.cap;
++            assert(!a.observe(depth - 1, 0, limit));
++            a.observe(depth, depth, limit);
++            assert(a.cap >= 2 && a.cap <= limit);
++        }
++        assert(a.cap == limit);
++        for (int i = 0; i < 25 && a.cap; ++i) {
++            a.observe(a.cap, 0, limit);
++        }
++        assert(a.cap == 0);
++    }
+ }
+ 

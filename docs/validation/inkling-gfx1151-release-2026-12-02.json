@@ -1,0 +1,31 @@
+{
+  "release": "v1.26.1202-build-0713",
+  "artifact": "Tanpopo-1.26.1202-build-0713-inkling-vulkan-gfx1151.tar.gz",
+  "binary_sha256": "ebbac500c7457e6f77481ad0852d0b2de13219a4b1e87c652e1222d188cedf47",
+  "performance_reference_binary_sha256": "28c9dfb5c894d1649690762db55095e91656e8d7f12013e4958995aa60aaa4e0",
+  "source": "Unsloth b12649-mix-c7059d6，build 12649 / 189f431bf",
+  "source_tarball_sha256": "26ff4fc470df2aa935a8e66b0584c0d32a843c0f6f6fad6860bc9cc6ca9ca857",
+  "shader_compiler_package_sha256": "4c7a4cedbf497a24bbe3d4800ec6a794ff9c4c575e60346141e390198152e074",
+  "embedded_webui_archive_sha256": "f98a8b5391e1f106e68d86d79ea6aba031c08b05435d7d2ca2cc7c61b03ab5da",
+  "build": "Linux x86_64、GNU 13.3.0、GGML_NATIVE 與 Vulkan，已確認 GL_EXT_integer_dot_product。以 -ffile-prefix-map 將編譯診斷中的工作目錄統一為 /usr/src/tanpopo。",
+  "platform": "AMD Ryzen AI Max+ 395、Radeon 8060S（gfx1151）、Ubuntu 24.04、Mesa RADV 25.2.8",
+  "required_library_symbols": {"glibc": "GLIBC_2.38", "libstdc++": "GLIBCXX_3.4.32"},
+  "public_binary_smoke": {
+    "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+    "draft": "dspark-Inkling-2-Mini-Q8_0.gguf",
+    "projector": "mmproj-BF16.gguf",
+    "context": 8192,
+    "slots": 1,
+    "target_gpu_layers": 4,
+    "draft_gpu_layers": 3,
+    "draft_max": 7,
+    "adaptive_dspark": true,
+    "text": {"input": "2 + 2", "expected": "4", "answer": "4"},
+    "vision": {"input": "純紅色圖片", "expected": "red", "answer": "Red"},
+    "native_policy_smoke": "通過",
+    "linker_resolution": "ldd -r 通過",
+    "production_service": "在獨立的 loopback 服務驗證，原服務的 PID 相同且健康檢查通過。"
+  },
+  "benchmark_scope": "1M 配置、約 18K 輸入及吞吐量比較採用站台上原先部署的執行檔。公開版的獨立 Smoke 使用 8K 配置及部分 GPU 分層。",
+  "performance_record": "local-amd1-token-performance-round3-2026-12-02.json"
+}

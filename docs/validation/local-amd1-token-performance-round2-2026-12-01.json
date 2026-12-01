@@ -1,0 +1,2634 @@
+{
+  "date": "2026-12-01",
+  "site": "Local_AMD1",
+  "hardware": "AMD Ryzen AI MAX+ 395、Radeon 8060S（gfx1151）",
+  "main_model": {
+    "file": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+    "sha256": "e62d463c135ffe283df8d94b279a96ca145ac128b52ce854478613045bf4de15"
+  },
+  "dspark_draft": {
+    "file": "dspark-Inkling-2-Mini-Q8_0.gguf",
+    "sha256": "2ec78510da837e8fc3be54a14757a0c5fbd2d8d9e85a0d92853fafdf674f3773"
+  },
+  "weights_revision": "45fd08764f2b0bf16b03a5483a80e5c7aaec8772",
+  "projector": "mmproj-BF16.gguf",
+  "port": 8080,
+  "context_per_slot": 1048576,
+  "slots": 1,
+  "cache_ram_mib": 4096,
+  "baseline_batch": 2048,
+  "baseline_ubatch": 256,
+  "protocol": {
+    "native_endpoint": "/completion",
+    "temperature": 0,
+    "seed": 42,
+    "cache_prompt": false,
+    "streaming": "2,320 輸入、96 輸出，另以 18,016 輸入、32 輸出各測一次長提示。短提示每次載入後排除第 1 次暖機，raw 保留所有測值。",
+    "units": "pp、tg 為引擎回報的輸入與輸出 tokens/s，ttft 為收到首個非空文字的秒數，total 為區網端收到完整回應的秒數。",
+    "output": "prose 與 edit 各固定生成 192 個 token，其餘題型各 160 個。逐次比較完整 token ID 陣列 JSON 的 SHA-256，包含首輪解碼。固定輸出長度的吞吐測試不評估答案品質、函式可執行性或 JSON 完整性。",
+    "tasks": {
+      "prose": "說明資料庫索引選擇及舉例，英文",
+      "edit": "依輸入模組的重複結構更新 TypeScript 欄位",
+      "zh": "以繁體中文解釋索引讀寫取捨",
+      "newcode": "從文字規格撰寫 TypeScript 區間合併函式",
+      "json": "產生規律的 JSON 庫存資料"
+    },
+    "output_requests": {
+      "common": {
+        "endpoint": "/completion",
+        "seed": 42,
+        "temperature": 0,
+        "cache_prompt": false,
+        "ignore_eos": true,
+        "return_tokens": true
+      },
+      "prose": {
+        "n_predict": 192,
+        "prompt": "Explain how to choose the right index in a relational database. Compare an index range scan with a full table scan, using a concrete example.\n\nAnswer:\n"
+      },
+      "edit": {
+        "n_predict": 192,
+        "prefix": "The following TypeScript module must be returned in full, replacing only the string open with ready.\n```ts\n",
+        "line_template": "export const item{i} = { id: {i}, state: \"open\", owner: \"queue\" };",
+        "iteration": "i 依序為十進位整數 0 至 25，逐行代入 {i}，以 LF 連接；完整 prompt 為 prefix + 26 行 + suffix。",
+        "suffix": "\n```\nThe complete revised TypeScript module is:\n```ts\n"
+      },
+      "zh": {
+        "n_predict": 160,
+        "prompt": "使用繁體中文向新進工程師解釋資料庫索引如何加快查詢，再舉一個索引反而讓寫入變慢的實例。\n回答："
+      },
+      "newcode": {
+        "n_predict": 160,
+        "prompt": "Implement a TypeScript function that merges a list of date intervals, including overlapping and touching intervals. Explain its complexity and show one test case.\nAnswer:\n"
+      },
+      "json": {
+        "n_predict": 160,
+        "prompt": "Return a JSON array of 20 inventory records starting at 1, each with sequential integer id, name Item_N, state ready and quantity equal to N. Output the array only.\n["
+      }
+    },
+    "input_template": {
+      "prefix": "Continue counting in English with one number per line.\n",
+      "repeat_text": "The following ledger contains four fields and three notes.\n",
+      "repetitions_short": 192,
+      "repetitions_long": 1500,
+      "suffix": "\nStart counting from one:"
+    },
+    "exclusions": "第一次以額外參數傳入草稿檔的啟動被管理層過濾，已排除該批數據。標籤 kv8 僅供比較強制 flash attention，量化結果採 realq8。",
+    "limits": "1M 是單槽成功配置的容量。長提示實測約 18K tokens。單題或單次長提示的數值僅代表該負載與啟動狀態。"
+  },
+  "previous_round": {
+    "relative_file": "local-amd1-token-performance-2026-12-01.json",
+    "tag": "b12649-mix-c7059d6",
+    "short_final": {
+      "input_tps": 362.595,
+      "output_tps": 28.114,
+      "first_token_s": 6.438,
+      "total_s": 9.812
+    },
+    "long_final": {
+      "engine": "b12649 Vulkan（4 GiB 快取正式設定）",
+      "batch": 2048,
+      "ubatch": 256,
+      "input_tps": 279.1212761494154,
+      "output_tps": 25.450327118801308,
+      "first_token_s": 64.74316,
+      "total_s": 65.95779433300001
+    }
+  },
+  "configurations": {
+    "base": {
+      "label": "單主模型，F16 K/V",
+      "short": {
+        "samples": 3,
+        "median": {
+          "pp": 370.52,
+          "tg": 28.117,
+          "ttft": 6.294,
+          "total": 9.682
+        },
+        "raw": [
+          {
+            "label": "base-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 393.7087380090659,
+            "tg": 28.12520631319105,
+            "ttft": 6.119404708,
+            "total": 9.488128208000001
+          },
+          {
+            "label": "base-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 374.8632839671782,
+            "tg": 28.130086548873656,
+            "ttft": 6.2227317919999985,
+            "total": 9.615529874999998
+          },
+          {
+            "label": "base-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 370.5198441325228,
+            "tg": 28.117081896772426,
+            "ttft": 6.294052333,
+            "total": 9.681907583000001
+          },
+          {
+            "label": "base-short",
+            "i": 3,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 369.4643451777976,
+            "tg": 28.117414772416165,
+            "ttft": 6.315366666999998,
+            "total": 9.903621583999996
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 279.388,
+          "tg": 25.51,
+          "ttft": 64.661,
+          "total": 65.892
+        },
+        "raw": [
+          {
+            "label": "base-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 279.38826995420146,
+            "tg": 25.50967927750005,
+            "ttft": 64.661363042,
+            "total": 65.891633834
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 29.216,
+          "output_tps_change_pct": 0,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 116.91224142023574,
+              "tg": 29.22799380733794,
+              "elapsed": 6.948100917,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 117.56951743057164,
+              "tg": 29.204241006240537,
+              "elapsed": 6.880560542000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 28.521,
+          "output_tps_change_pct": 0,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 376.31793442536747,
+              "tg": 28.533138252316903,
+              "elapsed": 8.604233874999998,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 373.9601784122097,
+              "tg": 28.509181747675534,
+              "elapsed": 8.584646999999997,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "zh": {
+          "samples": 1,
+          "output_tps_median": 29.294,
+          "output_tps_change_pct": 0,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "6b1d494c7a3978953c6650e40dd271aa69c77d69a7f145132805f8b6c7a9a5ef",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "task": "zh",
+              "input": 38,
+              "output": 160,
+              "tg": 29.294186964713216,
+              "elapsed_s": 5.803759333,
+              "hash": "6b1d494c7a3978953c6650e40dd271aa69c77d69a7f145132805f8b6c7a9a5ef",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "newcode": {
+          "samples": 1,
+          "output_tps_median": 29.267,
+          "output_tps_change_pct": 0,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "task": "newcode",
+              "input": 35,
+              "output": 160,
+              "tg": 29.26708590386701,
+              "elapsed_s": 5.763702250000001,
+              "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "json": {
+          "samples": 1,
+          "output_tps_median": 29.267,
+          "output_tps_change_pct": 0,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "task": "json",
+              "input": 40,
+              "output": 160,
+              "tg": 29.267382202007887,
+              "elapsed_s": 5.802928999999998,
+              "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        }
+      }
+    },
+    "u128": {
+      "label": "ubatch 128，此次載入時的 VRAM 與 GTT 放置也與基準有別",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 185.745,
+          "tg": 18.223,
+          "ttft": 12.523,
+          "total": 17.727
+        },
+        "raw": [
+          {
+            "label": "u128-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 187.2145381772405,
+            "tg": 18.24102383218565,
+            "ttft": 12.528315833,
+            "total": 17.739674625
+          },
+          {
+            "label": "u128-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 185.40972512368907,
+            "tg": 18.274308918536015,
+            "ttft": 12.546242333000002,
+            "total": 17.738127208
+          },
+          {
+            "label": "u128-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 186.0811910736211,
+            "tg": 18.17171158012405,
+            "ttft": 12.500323167000003,
+            "total": 17.715740750000005
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 161.196,
+          "tg": 16.846,
+          "ttft": 111.934,
+          "total": 113.692
+        },
+        "raw": [
+          {
+            "label": "u128-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 161.19550806026305,
+            "tg": 16.8464527348314,
+            "ttft": 111.93442254200001,
+            "total": 113.69160270799999
+          }
+        ]
+      }
+    },
+    "submit": {
+      "label": "每次 Vulkan 提交的節點上限 256",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 353.714,
+          "tg": 27.688,
+          "ttft": 6.625,
+          "total": 10.061
+        },
+        "raw": [
+          {
+            "label": "submit-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 352.8283680091127,
+            "tg": 25.546026140845193,
+            "ttft": 6.657176165999999,
+            "total": 10.3653955
+          },
+          {
+            "label": "submit-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 351.45039944155747,
+            "tg": 27.63268999583183,
+            "ttft": 6.7145016250000005,
+            "total": 10.158803959
+          },
+          {
+            "label": "submit-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 355.9777096578287,
+            "tg": 27.743204229115644,
+            "ttft": 6.535258083,
+            "total": 9.963814625
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 27.664,
+          "output_tps_change_pct": -5.31,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 103.73770079532237,
+              "tg": 27.96260097280571,
+              "elapsed": 7.204524166,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 107.94226070345644,
+              "tg": 27.36615514403481,
+              "elapsed": 7.368519709,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 26.971,
+          "output_tps_change_pct": -5.43,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 307.54850268198413,
+              "tg": 26.899017847850423,
+              "elapsed": 9.384321292000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 322.00307473096103,
+              "tg": 27.04209590684607,
+              "elapsed": 9.253336667,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        }
+      }
+    },
+    "stride": {
+      "label": "依實際 KV 跨距調整 attention 查詢區塊",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 358.324,
+          "tg": 28.134,
+          "ttft": 6.648,
+          "total": 10.02
+        },
+        "raw": [
+          {
+            "label": "stride-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 376.26909727853644,
+            "tg": 28.126372085848796,
+            "ttft": 6.214757459,
+            "total": 9.58514375
+          },
+          {
+            "label": "stride-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 359.1300693260351,
+            "tg": 28.126721836491374,
+            "ttft": 6.480400250000001,
+            "total": 9.942955083000001
+          },
+          {
+            "label": "stride-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 357.51859289311597,
+            "tg": 28.141535929483826,
+            "ttft": 6.815934125,
+            "total": 10.097152084000001
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 269.824,
+          "tg": 25.461,
+          "ttft": 66.904,
+          "total": 68.069
+        },
+        "raw": [
+          {
+            "label": "stride-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 269.82435446964433,
+            "tg": 25.4607366694564,
+            "ttft": 66.903547833,
+            "total": 68.069241125
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 1,
+          "output_tps_median": 29.189,
+          "output_tps_change_pct": -0.09,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 116.75423234092237,
+              "tg": 29.189383316968428,
+              "elapsed": 7.1556805830000005,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 1,
+          "output_tps_median": 28.546,
+          "output_tps_change_pct": 0.09,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 361.0222131134619,
+              "tg": 28.546358164729224,
+              "elapsed": 8.6369465,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        }
+      }
+    },
+    "situ": {
+      "label": "Vulkan SiTU 融合候選，實機日誌未觀察到融合命中",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 364.789,
+          "tg": 28.096,
+          "ttft": 6.39,
+          "total": 9.762
+        },
+        "raw": [
+          {
+            "label": "situ-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 384.44018135634144,
+            "tg": 28.11070884851139,
+            "ttft": 6.17122075,
+            "total": 9.558076666
+          },
+          {
+            "label": "situ-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 365.1269170146782,
+            "tg": 28.08791102222848,
+            "ttft": 6.382473749999999,
+            "total": 9.759185166
+          },
+          {
+            "label": "situ-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 364.4512377596617,
+            "tg": 28.10477103634716,
+            "ttft": 6.396942416999998,
+            "total": 9.765321832999998
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 275.243,
+          "tg": 25.448,
+          "ttft": 65.614,
+          "total": 66.831
+        },
+        "raw": [
+          {
+            "label": "situ-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 275.2427348812356,
+            "tg": 25.4479871873489,
+            "ttft": 65.614391292,
+            "total": 66.830995875
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 29.243,
+          "output_tps_change_pct": 0.09,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 117.26870524688617,
+              "tg": 29.23937665323033,
+              "elapsed": 6.948947584000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 117.06029669464289,
+              "tg": 29.24723885393087,
+              "elapsed": 6.975193459,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 28.509,
+          "output_tps_change_pct": -0.04,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 369.1222520003525,
+              "tg": 28.502991545654552,
+              "elapsed": 8.612796750000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 364.4606804220953,
+              "tg": 28.51443808418209,
+              "elapsed": 8.618635666000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        }
+      }
+    },
+    "vram": {
+      "label": "Mesa RADV_PERFTEST=nogttspill",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 361.654,
+          "tg": 28.104,
+          "ttft": 6.442,
+          "total": 9.817
+        },
+        "raw": [
+          {
+            "label": "vram-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 379.2253178668249,
+            "tg": 28.134985143247054,
+            "ttft": 6.183064916999999,
+            "total": 9.561504
+          },
+          {
+            "label": "vram-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 361.7903256643141,
+            "tg": 28.091449199423266,
+            "ttft": 6.433856749999999,
+            "total": 9.816039916999998
+          },
+          {
+            "label": "vram-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 361.5174633192227,
+            "tg": 28.11580872016247,
+            "ttft": 6.449545708000001,
+            "total": 9.818589458000002
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 1,
+          "output_tps_median": 29.234,
+          "output_tps_change_pct": 0.06,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 117.19832086769375,
+              "tg": 29.234006281791025,
+              "elapsed": 6.926065583,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 1,
+          "output_tps_median": 28.5,
+          "output_tps_change_pct": -0.07,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 359.48334864756816,
+              "tg": 28.500367371227583,
+              "elapsed": 8.643443041000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        }
+      }
+    },
+    "kv8": {
+      "label": "F16、強制 flash attention。額外傳入的量化選項被管理層過濾",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 363.448,
+          "tg": 28.092,
+          "ttft": 6.436,
+          "total": 9.789
+        },
+        "raw": [
+          {
+            "label": "kv8-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 384.43584950463287,
+            "tg": 28.142761415148385,
+            "ttft": 6.083923458,
+            "total": 9.460703040999999
+          },
+          {
+            "label": "kv8-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 363.66794232602643,
+            "tg": 28.07735992426797,
+            "ttft": 6.411477292,
+            "total": 9.784054625
+          },
+          {
+            "label": "kv8-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 363.22815894989486,
+            "tg": 28.107273925799166,
+            "ttft": 6.461430957999998,
+            "total": 9.794413083
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 274.873,
+          "tg": 25.491,
+          "ttft": 65.687,
+          "total": 66.905
+        },
+        "raw": [
+          {
+            "label": "kv8-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 274.87275349005324,
+            "tg": 25.490863581120973,
+            "ttft": 65.687231,
+            "total": 66.905019583
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 1,
+          "output_tps_median": 29.188,
+          "output_tps_change_pct": -0.1,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 117.5347617962161,
+              "tg": 29.188018364306505,
+              "elapsed": 6.941992207999999,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 1,
+          "output_tps_median": 28.538,
+          "output_tps_change_pct": 0.06,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 360.78616723778015,
+              "tg": 28.537559163141307,
+              "elapsed": 8.62948725,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        }
+      }
+    },
+    "realq8": {
+      "label": "從 Tanpopo 管理欄位啟用 Q8，已核對原生程序的 K/V 均為 q8_0",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 364.724,
+          "tg": 27.782,
+          "ttft": 6.38,
+          "total": 9.802
+        },
+        "raw": [
+          {
+            "label": "realq8-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 386.4830872002465,
+            "tg": 27.834406960125307,
+            "ttft": 6.079530958,
+            "total": 9.451688499999998
+          },
+          {
+            "label": "realq8-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 365.10508180635736,
+            "tg": 27.7782569933224,
+            "ttft": 6.379103042000001,
+            "total": 9.799027584000001
+          },
+          {
+            "label": "realq8-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 364.3424913645333,
+            "tg": 27.786398060918902,
+            "ttft": 6.381313000000002,
+            "total": 9.805229417000003
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 269.292,
+          "tg": 25.223,
+          "ttft": 67.016,
+          "total": 68.259
+        },
+        "raw": [
+          {
+            "label": "realq8-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 269.2921736827497,
+            "tg": 25.22283561627117,
+            "ttft": 67.01556566699999,
+            "total": 68.25897025
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 1,
+          "output_tps_median": 28.708,
+          "output_tps_change_pct": -1.74,
+          "sequence_matches_baseline_every_run": false,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 116.57317262720605,
+              "tg": 28.70801602959421,
+              "elapsed": 7.013697541,
+              "hash": "55cc3ea011acd6429f5f7b199d11d6db62da35ee353cfdc3fbc5ad1eda52a0ba",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 1,
+          "output_tps_median": 28.141,
+          "output_tps_change_pct": -1.33,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 361.5089287969488,
+              "tg": 28.140676272017497,
+              "elapsed": 8.722598125000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        }
+      }
+    },
+    "ds1": {
+      "label": "同模型 DSpark，固定每輪最多提議 1 個 token",
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 29.361,
+          "output_tps_change_pct": 0.5,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 230,
+          "accepted_tokens_total": 150,
+          "accepted_pct": 65.22,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 56.52504573390063,
+              "tg": 30.49984941697382,
+              "elapsed": 6.885281458000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 115,
+              "accepted": 75
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 105.75973951055673,
+              "tg": 28.222170243518914,
+              "elapsed": 7.171549125000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 115,
+              "accepted": 75
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 32.619,
+          "output_tps_change_pct": 14.37,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 190,
+          "accepted_tokens_total": 190,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 339.60406219845925,
+              "tg": 32.6509512452919,
+              "elapsed": 7.938241209000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 95,
+              "accepted": 95
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 330.6727095860911,
+              "tg": 32.58707787577976,
+              "elapsed": 7.987953540999999,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 95,
+              "accepted": 95
+            }
+          ]
+        }
+      }
+    },
+    "ds2": {
+      "label": "同模型 DSpark，固定每輪最多提議 2 個 token",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 351.504,
+          "tg": 36.288,
+          "ttft": 6.647,
+          "total": 9.266
+        },
+        "raw": [
+          {
+            "label": "ds2-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 352.57747814095626,
+            "tg": 36.344869194815765,
+            "ttft": 6.707994041,
+            "total": 9.321975208
+          },
+          {
+            "label": "ds2-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 351.3929625986115,
+            "tg": 36.28056255494596,
+            "ttft": 6.621834042000001,
+            "total": 9.241569417
+          },
+          {
+            "label": "ds2-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 351.61557505439055,
+            "tg": 36.29605969975899,
+            "ttft": 6.671226209,
+            "total": 9.291233625
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 29.12,
+          "output_tps_change_pct": -0.33,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 372,
+          "accepted_tokens_total": 196,
+          "accepted_pct": 52.69,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 56.62601605090165,
+              "tg": 30.108583216183092,
+              "elapsed": 6.961967124999999,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 186,
+              "accepted": 98
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 105.10424430048349,
+              "tg": 28.131856219408448,
+              "elapsed": 7.1965547500000016,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 186,
+              "accepted": 98
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 38.717,
+          "output_tps_change_pct": 35.75,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 254,
+          "accepted_tokens_total": 254,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 328.5576891346881,
+              "tg": 38.70527413061064,
+              "elapsed": 7.1570725,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 127,
+              "accepted": 127
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 330.46799463169896,
+              "tg": 38.72831619825005,
+              "elapsed": 7.0482024999999995,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 127,
+              "accepted": 127
+            }
+          ]
+        }
+      }
+    },
+    "ds3": {
+      "label": "同模型 DSpark，固定每輪最多提議 3 個 token",
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 26.118,
+          "output_tps_change_pct": -10.6,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 502,
+          "accepted_tokens_total": 214,
+          "accepted_pct": 42.63,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 50.59192552868562,
+              "tg": 26.79203280691431,
+              "elapsed": 7.813167083000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 251,
+              "accepted": 107
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 107.8050884001725,
+              "tg": 25.44483499823818,
+              "elapsed": 7.879250417,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 251,
+              "accepted": 107
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 41.953,
+          "output_tps_change_pct": 47.1,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 286,
+          "accepted_tokens_total": 286,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 321.72907601938243,
+              "tg": 41.79547221552984,
+              "elapsed": 6.761153791999999,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 143,
+              "accepted": 143
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 333.69439033986316,
+              "tg": 42.10996963452294,
+              "elapsed": 6.6422242910000024,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 143,
+              "accepted": 143
+            }
+          ]
+        }
+      }
+    },
+    "dsauto": {
+      "label": "DSpark 依該請求的接受率在 2 與 3 間調整",
+      "short": {
+        "samples": 3,
+        "median": {
+          "pp": 351.907,
+          "tg": 34.778,
+          "ttft": 6.634,
+          "total": 9.35
+        },
+        "raw": [
+          {
+            "label": "dsauto-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 358.6814991773516,
+            "tg": 34.71048713428391,
+            "ttft": 6.69366075,
+            "total": 9.416063958
+          },
+          {
+            "label": "dsauto-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 351.51344720752866,
+            "tg": 34.77759180918158,
+            "ttft": 6.6441219170000005,
+            "total": 9.353482207999999
+          },
+          {
+            "label": "dsauto-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 351.90747503049613,
+            "tg": 34.90228279299088,
+            "ttft": 6.612473249999999,
+            "total": 9.345152957999998
+          },
+          {
+            "label": "dsauto-short",
+            "i": 3,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 352.04567367733256,
+            "tg": 34.76115064531332,
+            "ttft": 6.633671000000002,
+            "total": 9.349692083000003
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 272.256,
+          "tg": 32.938,
+          "ttft": 66.259,
+          "total": 67.292
+        },
+        "raw": [
+          {
+            "label": "dsauto-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 272.2558956374967,
+            "tg": 32.93783143692883,
+            "ttft": 66.259208458,
+            "total": 67.291960167
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 3,
+          "output_tps_median": 27.757,
+          "output_tps_change_pct": -4.99,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 570,
+          "accepted_tokens_total": 294,
+          "accepted_pct": 51.58,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 56.559437970578806,
+              "tg": 30.137077946790864,
+              "elapsed": 7.068791666,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 190,
+              "accepted": 98
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 105.27625446227759,
+              "tg": 27.75698829410782,
+              "elapsed": 7.298687084000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 190,
+              "accepted": 98
+            },
+            {
+              "i": 2,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 105.25241442659761,
+              "tg": 27.6764383814529,
+              "elapsed": 7.316215583999997,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 190,
+              "accepted": 98
+            }
+          ]
+        },
+        "edit": {
+          "samples": 3,
+          "output_tps_median": 41.062,
+          "output_tps_change_pct": 43.97,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 423,
+          "accepted_tokens_total": 423,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 327.7194873837538,
+              "tg": 41.14808765878369,
+              "elapsed": 6.779176084,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 141,
+              "accepted": 141
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 331.4000857684647,
+              "tg": 41.062155419183334,
+              "elapsed": 6.779864583000002,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 141,
+              "accepted": 141
+            },
+            {
+              "i": 2,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 333.7245407522841,
+              "tg": 40.979605673208034,
+              "elapsed": 6.821744457999994,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 141,
+              "accepted": 141
+            }
+          ]
+        },
+        "zh": {
+          "samples": 1,
+          "output_tps_median": 18.509,
+          "output_tps_change_pct": -36.82,
+          "sequence_matches_baseline_every_run": false,
+          "baseline_hash": "6b1d494c7a3978953c6650e40dd271aa69c77d69a7f145132805f8b6c7a9a5ef",
+          "proposed_tokens_total": 255,
+          "accepted_tokens_total": 30,
+          "accepted_pct": 11.76,
+          "raw": [
+            {
+              "task": "zh",
+              "input": 38,
+              "output": 160,
+              "tg": 18.509020411840833,
+              "elapsed_s": 9.265466665999998,
+              "hash": "3c030b80e0bfa60f9aa7323d990e7cd1df7cc11eda63480dd82e967fb55de03c",
+              "drafted": 255,
+              "accepted": 30
+            }
+          ]
+        },
+        "newcode": {
+          "samples": 1,
+          "output_tps_median": 39.396,
+          "output_tps_change_pct": 34.61,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "proposed_tokens_total": 125,
+          "accepted_tokens_total": 113,
+          "accepted_pct": 90.4,
+          "raw": [
+            {
+              "task": "newcode",
+              "input": 35,
+              "output": 160,
+              "tg": 39.395743624393546,
+              "elapsed_s": 4.387546792000001,
+              "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+              "drafted": 125,
+              "accepted": 113
+            }
+          ]
+        },
+        "json": {
+          "samples": 1,
+          "output_tps_median": 42.288,
+          "output_tps_change_pct": 44.49,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "proposed_tokens_total": 117,
+          "accepted_tokens_total": 117,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "task": "json",
+              "input": 40,
+              "output": 160,
+              "tg": 42.288471205274625,
+              "elapsed_s": 4.1708802080000025,
+              "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+              "drafted": 117,
+              "accepted": 117
+            }
+          ]
+        }
+      }
+    },
+    "gate": {
+      "label": "DSpark 自適應 2／3 與低接受率停猜，原先 GPU 放置設定的 A/B 啟動",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 352.243,
+          "tg": 34.845,
+          "ttft": 6.628,
+          "total": 9.344
+        },
+        "raw": [
+          {
+            "label": "gate-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 356.1468411847593,
+            "tg": 34.91857539563665,
+            "ttft": 6.652935083,
+            "total": 9.3628625
+          },
+          {
+            "label": "gate-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 352.13079351915417,
+            "tg": 34.80571267994096,
+            "ttft": 6.631508708999999,
+            "total": 9.344546833999999
+          },
+          {
+            "label": "gate-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 352.355840518279,
+            "tg": 34.88354587204642,
+            "ttft": 6.624180583000001,
+            "total": 9.344378583000001
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 272.416,
+          "tg": 33.18,
+          "ttft": 66.218,
+          "total": 67.155
+        },
+        "raw": [
+          {
+            "label": "gate-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 272.41587961395516,
+            "tg": 33.179956309489796,
+            "ttft": 66.21791575,
+            "total": 67.15455620799999
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 27.411,
+          "output_tps_change_pct": -6.18,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 40,
+          "accepted_tokens_total": 14,
+          "accepted_pct": 35,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 110.21933647959439,
+              "tg": 27.47592619764829,
+              "elapsed": 7.312080792,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 20,
+              "accepted": 7
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 105.4080729807167,
+              "tg": 27.34535450388726,
+              "elapsed": 7.3841952919999985,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 20,
+              "accepted": 7
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 41.406,
+          "output_tps_change_pct": 45.18,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 282,
+          "accepted_tokens_total": 282,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 339.7204402420867,
+              "tg": 41.38685397504481,
+              "elapsed": 6.702333207999999,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 141,
+              "accepted": 141
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 349.0555684270855,
+              "tg": 41.42488594601101,
+              "elapsed": 6.6441777500000025,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 141,
+              "accepted": 141
+            }
+          ]
+        },
+        "zh": {
+          "samples": 1,
+          "output_tps_median": 26.949,
+          "output_tps_change_pct": -8.01,
+          "sequence_matches_baseline_every_run": false,
+          "baseline_hash": "6b1d494c7a3978953c6650e40dd271aa69c77d69a7f145132805f8b6c7a9a5ef",
+          "proposed_tokens_total": 16,
+          "accepted_tokens_total": 1,
+          "accepted_pct": 6.25,
+          "raw": [
+            {
+              "task": "zh",
+              "input": 38,
+              "output": 160,
+              "tg": 26.94889675623418,
+              "elapsed_s": 6.686164375000001,
+              "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+              "drafted": 16,
+              "accepted": 1
+            }
+          ]
+        },
+        "newcode": {
+          "samples": 1,
+          "output_tps_median": 42.479,
+          "output_tps_change_pct": 45.14,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "proposed_tokens_total": 125,
+          "accepted_tokens_total": 113,
+          "accepted_pct": 90.4,
+          "raw": [
+            {
+              "task": "newcode",
+              "input": 35,
+              "output": 160,
+              "tg": 42.478772635976156,
+              "elapsed_s": 4.065965791999999,
+              "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+              "drafted": 125,
+              "accepted": 113
+            }
+          ]
+        },
+        "json": {
+          "samples": 1,
+          "output_tps_median": 42.424,
+          "output_tps_change_pct": 44.96,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "proposed_tokens_total": 117,
+          "accepted_tokens_total": 117,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "task": "json",
+              "input": 40,
+              "output": 160,
+              "tg": 42.424481754271,
+              "elapsed_s": 4.16505775,
+              "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+              "drafted": 117,
+              "accepted": 117
+            }
+          ]
+        }
+      }
+    },
+    "gate-final": {
+      "label": "相同引擎與草稿，正式站台固定 GPU 卸載設定與重新啟動後的量測",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 352.457,
+          "tg": 34.914,
+          "ttft": 6.638,
+          "total": 9.331
+        },
+        "raw": [
+          {
+            "label": "gate-final-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 371.0289704857649,
+            "tg": 34.944816616959194,
+            "ttft": 6.315673875000001,
+            "total": 9.027723959000001
+          },
+          {
+            "label": "gate-final-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 352.4774684095868,
+            "tg": 34.93209568305485,
+            "ttft": 6.608340500000001,
+            "total": 9.329799584000002
+          },
+          {
+            "label": "gate-final-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 352.4362918233261,
+            "tg": 34.89511629991287,
+            "ttft": 6.667518792000003,
+            "total": 9.332421833
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 272.16,
+          "tg": 33.1,
+          "ttft": 66.343,
+          "total": 67.353
+        },
+        "raw": [
+          {
+            "label": "gate-final-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 272.1602305893265,
+            "tg": 33.09974876222956,
+            "ttft": 66.34280408299999,
+            "total": 67.353138708
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 27.351,
+          "output_tps_change_pct": -6.38,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 40,
+          "accepted_tokens_total": 14,
+          "accepted_pct": 35,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 109.86157441623556,
+              "tg": 27.395535158870437,
+              "elapsed": 7.378264625000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 20,
+              "accepted": 7
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 104.16304989410091,
+              "tg": 27.30737683765421,
+              "elapsed": 7.364926374999999,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 20,
+              "accepted": 7
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 41.32,
+          "output_tps_change_pct": 44.88,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 282,
+          "accepted_tokens_total": 282,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 351.53863394236,
+              "tg": 41.33078193295196,
+              "elapsed": 6.6217370419999995,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 141,
+              "accepted": 141
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 347.6513042237357,
+              "tg": 41.309212213858004,
+              "elapsed": 6.646703000000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 141,
+              "accepted": 141
+            }
+          ]
+        },
+        "zh": {
+          "samples": 1,
+          "output_tps_median": 26.629,
+          "output_tps_change_pct": -9.1,
+          "sequence_matches_baseline_every_run": false,
+          "baseline_hash": "6b1d494c7a3978953c6650e40dd271aa69c77d69a7f145132805f8b6c7a9a5ef",
+          "proposed_tokens_total": 16,
+          "accepted_tokens_total": 1,
+          "accepted_pct": 6.25,
+          "raw": [
+            {
+              "task": "zh",
+              "input": 38,
+              "output": 160,
+              "tg": 26.62912462530812,
+              "elapsed_s": 6.438645459,
+              "hash": "7c2099f6dbdcdf7ef71db6769d691d7e13e21e6f67b2c5a35426d457cdede84c",
+              "drafted": 16,
+              "accepted": 1
+            }
+          ]
+        },
+        "newcode": {
+          "samples": 1,
+          "output_tps_median": 40.141,
+          "output_tps_change_pct": 37.15,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "proposed_tokens_total": 125,
+          "accepted_tokens_total": 113,
+          "accepted_pct": 90.4,
+          "raw": [
+            {
+              "task": "newcode",
+              "input": 35,
+              "output": 160,
+              "tg": 40.14075013216153,
+              "elapsed_s": 4.291527584,
+              "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+              "drafted": 125,
+              "accepted": 113
+            }
+          ]
+        },
+        "json": {
+          "samples": 1,
+          "output_tps_median": 42.246,
+          "output_tps_change_pct": 44.35,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "proposed_tokens_total": 117,
+          "accepted_tokens_total": 117,
+          "accepted_pct": 100,
+          "raw": [
+            {
+              "task": "json",
+              "input": 40,
+              "output": 160,
+              "tg": 42.24588700420865,
+              "elapsed_s": 4.190329334,
+              "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+              "drafted": 117,
+              "accepted": 117
+            }
+          ]
+        }
+      }
+    },
+    "ngram": {
+      "label": "ngram-simple 提議，無額外草稿權重",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 360.351,
+          "tg": 28.097,
+          "ttft": 6.489,
+          "total": 9.839
+        },
+        "raw": [
+          {
+            "label": "ngram-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 356.3976371451136,
+            "tg": 28.055759493035378,
+            "ttft": 6.6936175,
+            "total": 10.070006249999999
+          },
+          {
+            "label": "ngram-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 358.6415215675727,
+            "tg": 28.08842591278514,
+            "ttft": 6.4866502079999995,
+            "total": 9.871737208000003
+          },
+          {
+            "label": "ngram-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 362.0603794985807,
+            "tg": 28.106342566020317,
+            "ttft": 6.491621625,
+            "total": 9.807037666
+          }
+        ]
+      },
+      "output": {
+        "prose": {
+          "samples": 2,
+          "output_tps_median": 29.195,
+          "output_tps_change_pct": -0.07,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "i": 0,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 117.87271889499682,
+              "tg": 29.244587799066107,
+              "elapsed": 6.880864083,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            },
+            {
+              "i": 1,
+              "work": "prose",
+              "prompt": 33,
+              "output": 192,
+              "pp": 107.23790892576864,
+              "tg": 29.145728029767096,
+              "elapsed": 6.933049875000001,
+              "hash": "ae5dc935000ee01ca1551b1056f7148875b9cd523096b16298e6fc4fc2f4f9ca",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "edit": {
+          "samples": 2,
+          "output_tps_median": 20.748,
+          "output_tps_change_pct": -27.25,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+          "proposed_tokens_total": 1044,
+          "accepted_tokens_total": 212,
+          "accepted_pct": 20.31,
+          "raw": [
+            {
+              "i": 0,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 349.08784920217926,
+              "tg": 20.476864359535142,
+              "elapsed": 11.3476195,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 522,
+              "accepted": 106
+            },
+            {
+              "i": 1,
+              "work": "edit",
+              "prompt": 687,
+              "output": 192,
+              "pp": 357.6290288575913,
+              "tg": 21.01960722167674,
+              "elapsed": 11.038323167000001,
+              "hash": "c2e5d89e8229d51905199f1d8f23f91f314a4c87be56d771093a0420946633e5",
+              "drafted": 522,
+              "accepted": 106
+            }
+          ]
+        },
+        "zh": {
+          "samples": 1,
+          "output_tps_median": 29.169,
+          "output_tps_change_pct": -0.43,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "6b1d494c7a3978953c6650e40dd271aa69c77d69a7f145132805f8b6c7a9a5ef",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "task": "zh",
+              "input": 38,
+              "output": 160,
+              "tg": 29.168847450780326,
+              "elapsed_s": 5.881977416000001,
+              "hash": "6b1d494c7a3978953c6650e40dd271aa69c77d69a7f145132805f8b6c7a9a5ef",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "newcode": {
+          "samples": 1,
+          "output_tps_median": 29.19,
+          "output_tps_change_pct": -0.26,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+          "proposed_tokens_total": 0,
+          "accepted_tokens_total": 0,
+          "accepted_pct": null,
+          "raw": [
+            {
+              "task": "newcode",
+              "input": 35,
+              "output": 160,
+              "tg": 29.19046576968098,
+              "elapsed_s": 5.767395584000001,
+              "hash": "7eabb0b078ea84a161619a7b45ce8f2dbcf19295542f0763a36622bee6090b9a",
+              "drafted": 0,
+              "accepted": 0
+            }
+          ]
+        },
+        "json": {
+          "samples": 1,
+          "output_tps_median": 26.711,
+          "output_tps_change_pct": -8.73,
+          "sequence_matches_baseline_every_run": true,
+          "baseline_hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+          "proposed_tokens_total": 95,
+          "accepted_tokens_total": 9,
+          "accepted_pct": 9.47,
+          "raw": [
+            {
+              "task": "json",
+              "input": 40,
+              "output": 160,
+              "tg": 26.711331148268048,
+              "elapsed_s": 6.3161045410000005,
+              "hash": "59998bfcf1d7b8a38a4680b60a535de34cd2871558bdcebe3a071b5c10336c77",
+              "drafted": 95,
+              "accepted": 9
+            }
+          ]
+        }
+      }
+    },
+    "b512": {
+      "label": "batch 512",
+      "short": {
+        "samples": 2,
+        "median": {
+          "pp": 366.119,
+          "tg": 28.064,
+          "ttft": 6.363,
+          "total": 9.747
+        },
+        "raw": [
+          {
+            "label": "b512-short",
+            "i": 0,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 386.29029115964687,
+            "tg": 28.159704056331265,
+            "ttft": 6.098486583,
+            "total": 9.510928374999999
+          },
+          {
+            "label": "b512-short",
+            "i": 1,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 366.54262148123036,
+            "tg": 28.04303868463389,
+            "ttft": 6.350507874999999,
+            "total": 9.742848
+          },
+          {
+            "label": "b512-short",
+            "i": 2,
+            "prompt_n": 2320,
+            "output_n": 96,
+            "pp": 365.6959540786763,
+            "tg": 28.085162490403004,
+            "ttft": 6.375572249999998,
+            "total": 9.750846624999998
+          }
+        ]
+      },
+      "long": {
+        "samples": 1,
+        "median": {
+          "pp": 275.947,
+          "tg": 25.486,
+          "ttft": 65.397,
+          "total": 66.621
+        },
+        "raw": [
+          {
+            "label": "b512-long",
+            "i": 0,
+            "prompt_n": 18016,
+            "output_n": 32,
+            "pp": 275.94744163131867,
+            "tg": 25.48600160808449,
+            "ttft": 65.396560291,
+            "total": 66.620693833
+          }
+        ]
+      }
+    }
+  },
+  "launches": [
+    {
+      "setting": "ds2",
+      "vram_bytes": 58087919616,
+      "gtt_bytes": 5357535232
+    },
+    {
+      "setting": "submit",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5353865216
+    },
+    {
+      "setting": "ds2",
+      "vram_bytes": 63437709312,
+      "gtt_bytes": 5915324416
+    },
+    {
+      "setting": "ds3",
+      "vram_bytes": 63441543168,
+      "gtt_bytes": 5915324416
+    },
+    {
+      "setting": "stride",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5357240320
+    },
+    {
+      "setting": "vram",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5357240320
+    },
+    {
+      "setting": "situ",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5357240320
+    },
+    {
+      "setting": "kv8",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5357240320
+    },
+    {
+      "setting": "realq8",
+      "vram_bytes": 41877680128,
+      "gtt_bytes": 5357436928
+    },
+    {
+      "setting": "dsauto",
+      "vram_bytes": 63441543168,
+      "gtt_bytes": 5915324416
+    },
+    {
+      "setting": "ds1",
+      "vram_bytes": 63433875456,
+      "gtt_bytes": 5915324416
+    },
+    {
+      "setting": "base",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5357240320
+    },
+    {
+      "setting": "ngram",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5357240320
+    },
+    {
+      "setting": "b512",
+      "vram_bytes": 58078691328,
+      "gtt_bytes": 5357240320
+    },
+    {
+      "setting": "gate",
+      "vram_bytes": 63441543168,
+      "gtt_bytes": 5915324416
+    }
+  ],
+  "validation": {
+    "ds3": {
+      "cross_conversation_kv": [
+        {
+          "thread": "A",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 0,
+          "cached_ratio": 0,
+          "prompt_ms": 4309.242,
+          "elapsed_s": 7.52258725,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 10,
+          "cached_ratio": 0.006798096532970768,
+          "prompt_ms": 4198.58,
+          "elapsed_s": 7.73231425,
+          "reply": "CORAL-829"
+        },
+        {
+          "thread": "A",
+          "round": 2,
+          "prompt_tokens": 1574,
+          "cached_tokens": 1564,
+          "cached_ratio": 0.9936467598475223,
+          "prompt_ms": 337.523,
+          "elapsed_s": 2.650653624999999,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 2,
+          "prompt_tokens": 1591,
+          "cached_tokens": 1581,
+          "cached_ratio": 0.9937146448774355,
+          "prompt_ms": 332.784,
+          "elapsed_s": 3.409350707999998,
+          "reply": "CORAL-829"
+        }
+      ]
+    },
+    "dsauto": {
+      "cross_conversation_kv": [
+        {
+          "thread": "A",
+          "round": 1,
+          "prompt_tokens": 18031,
+          "cached_tokens": 0,
+          "cached_ratio": 0,
+          "prompt_ms": 66795.138,
+          "elapsed_s": 72.248392959,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 10,
+          "cached_ratio": 0.006798096532970768,
+          "prompt_ms": 4149.956,
+          "elapsed_s": 8.062336458000006,
+          "reply": "CORAL-829"
+        },
+        {
+          "thread": "A",
+          "round": 2,
+          "prompt_tokens": 18173,
+          "cached_tokens": 18163,
+          "cached_ratio": 0.9994497331205635,
+          "prompt_ms": 357.97,
+          "elapsed_s": 2.9204337920000105,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 2,
+          "prompt_tokens": 1591,
+          "cached_tokens": 1581,
+          "cached_ratio": 0.9937146448774355,
+          "prompt_ms": 333.306,
+          "elapsed_s": 2.649390083000006,
+          "reply": "CORAL-829"
+        }
+      ],
+      "openai_smoke": {
+        "runtime": {
+          "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+          "n_ctx": 1048576,
+          "slots": 1
+        },
+        "long_prompt": {
+          "input_tokens": 18049,
+          "output_tokens": 100,
+          "answer": "478263",
+          "elapsed_s": 60.295139
+        },
+        "vision": {
+          "answer": "Red"
+        },
+        "tool_call": {
+          "name": "lookup_ticket",
+          "reference": "ABC9182"
+        }
+      },
+      "same_slot_multiturn": {
+        "first": {
+          "reply": "OK",
+          "prompt_tokens": 425,
+          "cached_tokens": 0
+        },
+        "second": {
+          "reply": "PINE-741",
+          "prompt_tokens": 443,
+          "cached_tokens": 421
+        }
+      }
+    },
+    "gate-auto-placement": {
+      "cross_conversation_kv": [
+        {
+          "thread": "A",
+          "round": 1,
+          "prompt_tokens": 18031,
+          "cached_tokens": 10,
+          "cached_ratio": 0.0005546004104043037,
+          "prompt_ms": 158477.836,
+          "elapsed_s": 166.18444537499997,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 0,
+          "cached_ratio": 0,
+          "prompt_ms": 7158.57,
+          "elapsed_s": 12.516005166999996,
+          "reply": "CORAL-829"
+        },
+        {
+          "thread": "A",
+          "round": 2,
+          "prompt_tokens": 18143,
+          "cached_tokens": 18133,
+          "cached_ratio": 0.9994488232376123,
+          "prompt_ms": 586.301,
+          "elapsed_s": 5.435726374999998,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 2,
+          "prompt_tokens": 1562,
+          "cached_tokens": 1553,
+          "cached_ratio": 0.9942381562099872,
+          "prompt_ms": 377.154,
+          "elapsed_s": 4.193496791999991,
+          "reply": "CORAL-829"
+        }
+      ]
+    },
+    "gate-final": {
+      "cross_conversation_kv": [
+        {
+          "thread": "A",
+          "round": 1,
+          "prompt_tokens": 18031,
+          "cached_tokens": 0,
+          "cached_ratio": 0,
+          "prompt_ms": 66721.85,
+          "elapsed_s": 72.5216795,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 1,
+          "prompt_tokens": 1471,
+          "cached_tokens": 10,
+          "cached_ratio": 0.006798096532970768,
+          "prompt_ms": 4092.239,
+          "elapsed_s": 8.100349750000008,
+          "reply": "CORAL-829"
+        },
+        {
+          "thread": "A",
+          "round": 2,
+          "prompt_tokens": 18173,
+          "cached_tokens": 18163,
+          "cached_ratio": 0.9994497331205635,
+          "prompt_ms": 360.893,
+          "elapsed_s": 2.7406954169999955,
+          "reply": "MAPLE-731"
+        },
+        {
+          "thread": "B",
+          "round": 2,
+          "prompt_tokens": 1591,
+          "cached_tokens": 1581,
+          "cached_ratio": 0.9937146448774355,
+          "prompt_ms": 333.823,
+          "elapsed_s": 2.6206854999999925,
+          "reply": "CORAL-829"
+        }
+      ],
+      "openai_smoke": {
+        "runtime": {
+          "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+          "n_ctx": 1048576,
+          "slots": 1
+        },
+        "long_prompt": {
+          "input_tokens": 18049,
+          "output_tokens": 100,
+          "answer": "478263",
+          "elapsed_s": 60.360371832999995
+        },
+        "vision": {
+          "answer": "Red"
+        },
+        "tool_call": {
+          "name": "lookup_ticket",
+          "reference": "ABC9182"
+        }
+      },
+      "same_slot_multiturn": {
+        "first": {
+          "reply": "OK",
+          "prompt_tokens": 425,
+          "cached_tokens": 0
+        },
+        "second": {
+          "reply": "PINE-741",
+          "prompt_tokens": 443,
+          "cached_tokens": 421
+        }
+      }
+    }
+  },
+  "production": {
+    "setting": "gate-final",
+    "executable_sha256": "66c9e7a03b9623175e6abbd62cdd9702af6633203eaf8515187ce6770630319e",
+    "managed_restart": {
+      "managed_restart": true,
+      "pid_changed": true,
+      "health": "ok",
+      "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+      "ctx": 1048576,
+      "slots": 1,
+      "reply": "19",
+      "gzip_ui": {
+        "status": 200,
+        "encoding": "gzip",
+        "bytes": 1486
+      }
+    },
+    "alternate": "base",
+    "streaming_change_pct": {
+      "short": {
+        "pp": -4.88,
+        "tg": 24.17,
+        "ttft": 5.47,
+        "total": -3.63
+      },
+      "long": {
+        "pp": -2.59,
+        "tg": 29.75,
+        "ttft": 2.6,
+        "total": 2.22
+      }
+    },
+    "gpu_placement": {
+      "auto_restart": {
+        "vram_bytes": 33196421120,
+        "gtt_bytes": 15262253056
+      },
+      "pinned_restart": {
+        "vram_bytes": 63446216704,
+        "gtt_bytes": 5927481344
+      }
+    },
+    "checked_runtime_options": [
+      "--parallel 1",
+      "--cache-ram 4096",
+      "--spec-type draft-dspark",
+      "--spec-draft-n-max 3",
+      "--fit off",
+      "--ctx-size 1048576",
+      "--n-gpu-layers 99",
+      "TANPOPO_DSPARK_ADAPTIVE=1"
+    ],
+    "selection": {
+      "default_profile": "Inkling-2-Mini（AMD Vulkan，1M，自適應 DSpark）",
+      "alternate_profile": "Inkling-2-Mini（AMD Vulkan，1M，單主模型）",
+      "operating_point": "程式碼與規律 JSON 輸出選用自適應草稿，草稿接受率持續偏低時，該請求改為主模型解碼。對冷長提示或優先維持單主模型輸出序列的用途，站台保留可切換的單主模型設定。",
+      "chinese_change_vs_ungated_pct": 43.87,
+      "identical_output_tasks": [
+        "prose",
+        "edit",
+        "newcode",
+        "json"
+      ],
+      "different_output_tasks": [
+        "zh"
+      ],
+      "chinese_review": "兩種模式的中文輸出 token 序列相異。gate 的樣本提到索引可加快定位資料，新增或更新記錄時需同步維護索引。速度比較只涵蓋固定長度的樣本。"
+    }
+  }
+}
