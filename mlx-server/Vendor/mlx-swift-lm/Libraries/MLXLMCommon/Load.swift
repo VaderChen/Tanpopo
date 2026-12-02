@@ -5,8 +5,13 @@ import MLX
 import MLXNN
 
 public protocol ModelCheckpointPreparing {
+    func includesWeightFile(_ url: URL) -> Bool
     func checkpointPath(for modulePath: String) -> String
     func prepareCheckpoint(_ weights: [String: MLXArray]) throws -> [String: MLXArray]
+}
+
+public extension ModelCheckpointPreparing {
+    func includesWeightFile(_ url: URL) -> Bool { true }
 }
 
 /// Load model weights.
@@ -19,16 +24,21 @@ public protocol ModelCheckpointPreparing {
 public func loadWeights(
     modelDirectory: URL, model: BaseLanguageModel,
     quantization: BaseConfiguration.Quantization? = nil,
-    perLayerQuantization: BaseConfiguration.PerLayerQuantization? = nil
+    perLayerQuantization: BaseConfiguration.PerLayerQuantization? = nil,
+    weightFiles: [URL]? = nil
 ) throws {
     // load the weights and collect metadata from the first safetensor file
     var weights = [String: MLXArray]()
     var metadata = [String: String]()
-    let enumerator = FileManager.default.enumerator(
-        at: modelDirectory, includingPropertiesForKeys: nil)!
-    var weightURLs = [URL]()
-    for case let url as URL in enumerator where url.pathExtension == "safetensors" {
-        weightURLs.append(url)
+    var weightURLs = weightFiles ?? []
+    if weightFiles == nil {
+        let preparer = model as? ModelCheckpointPreparing
+        let enumerator = FileManager.default.enumerator(at: modelDirectory, includingPropertiesForKeys: nil)
+        while let url = enumerator?.nextObject() as? URL {
+            if url.pathExtension == "safetensors", preparer?.includesWeightFile(url) != false {
+                weightURLs.append(url)
+            }
+        }
     }
     weightURLs.sort { $0.path < $1.path }
     let fileByteCounts = weightURLs.map { url in

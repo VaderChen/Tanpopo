@@ -2,9 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[最新發行 · Tanpopo 1.26.1202 build 1004](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1004)
+[最新發行 · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
-**Radeon 8060S 上的 Inkling 跨層解碼實驗。** 新訓練的投影讓 DSpark 草稿的每個候選位置讀取前一位置。每題各測兩輪，英文說明從原版的 27.92 變為 27.34 tokens/s，繁中說明約為 27 tokens/s。Release 提供 Linux Vulkan 引擎與原版 Q8_0 草稿的差異檔。Qwen3.8-27B 的 DSpine 設定另有原始碼重建流程。[Inkling 使用方式與實測](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞) · [Qwen DSpine](docs/DSPINE.md)
+**Apple Silicon 新增 Swift MLX 實驗性推測解碼。** Inkling-2-Mini 可搭配原廠 DSpark 草稿，Qwen3-8B 與 Qwen3.8-27B 則各自搭配騰訊對應的 DSpine 草稿。新版一併提供 build 1004 的 Radeon 8060S Vulkan 引擎與 Inkling 跨層草稿差異檔。[MLX 啟用方式](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 實測](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 
 在「模型下載 → 常用模型 → 30B 級」選取 **Inkling-2-Mini**。使用 llama-server 時可選 **UD-Q4_K_XL** 或 **UD-Q8_K_XL**。Apple Silicon 可選 **4-bit MLX** 或 **8-bit MLX** 進行原生文字與圖片推論。兩種 MLX 權重均已在 M4 Pro 通過文字、圖片及串流測試。[安裝與驗證](docs/INKLING2-MINI.md)
 
@@ -164,6 +164,8 @@ MMap 位於執行狀態頁的「進階設定」泡泡，是獨立且預設關閉
 | --- | --- | --- |
 | **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | 原版 Q8_0 草稿按接受率調整，每輪提出 2–7 個 token。Release 提供 Vulkan 引擎及選用的實驗性跨層草稿差異檔。[安裝 DSpark](scripts/inkling-runtime/README.md) |
 | **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | 依指南從原始碼建置 DSpine 引擎並轉換騰訊的配對草稿。站台使用 Q4_K_M 草稿，每輪最多提出 6 個 token。[建置與切換 DSpine](docs/DSPINE.md#重建與切換) |
+
+Apple Silicon 的 Swift MLX 已加入實驗性 Inkling DSpark 與騰訊 Qwen DSpine。主模型和草稿使用 safetensors，Inkling 可載入跨層投影。實機生成與效能待驗證。[配對與啟動方式](docs/DSPINE.md#swift-mlx-實驗模式)
 
 ## mlx-server Runtime
 

@@ -498,6 +498,7 @@ func (m *Manager) startMLXLocked(
 	statusMMProj := selection.statusMMProj
 	var draftModelArgument string
 	var draftKind string
+	draftTargetType := "text"
 	mtpEnabled := hasAnyArgument(startupCommand.ExtraArgs, "--mtp-draft", "--mtp-block-size")
 	if mtpEnabled && isGGUF && strings.TrimSpace(startupCommand.DraftModel) == "" {
 		if isFastGGUFManifestPath(modelArgument) {
@@ -531,8 +532,12 @@ func (m *Manager) startMLXLocked(
 			if err != nil {
 				return m.status, err
 			}
+			draftConfig, err := readMLXModelConfiguration(draftModelArgument)
+			if err != nil {
+				return m.status, err
+			}
 			switch {
-			case isSupportedMLXMTPDraftDirectory(draftModelArgument):
+			case isSupportedMLXMTPDraftConfiguration(draftConfig):
 				draftKind = "mtp"
 				if !isSupportedMLXMTPTargetDirectory(modelArgument) {
 					return m.status, errors.New("目前 Target MLX 模型架構不支援 MTP")
@@ -540,13 +545,25 @@ func (m *Manager) startMLXLocked(
 				if err := validateMLXMTPPair(modelArgument, draftModelArgument); err != nil {
 					return m.status, err
 				}
-			case isSupportedMLXDFlashDraftDirectory(draftModelArgument):
+			case isSupportedMLXDFlashDraftConfiguration(draftConfig):
 				draftKind = "dflash"
-				if !isSupportedMLXDFlashTargetDirectory(modelArgument) {
-					return m.status, errors.New("目前 Target MLX 模型架構不支援 DFlash")
+				targetConfig, err := readMLXModelConfiguration(modelArgument)
+				if err != nil {
+					return m.status, err
+				}
+				if !isMLXFeatureTarget(targetConfig.ModelType) {
+					return m.status, errors.New("目前 Target MLX 模型架構不支援推測解碼")
+				}
+				targetKey, draftKey := targetConfig.pairKey(), draftConfig.pairKey()
+				if (targetConfig.ModelType == "inkling2_loop") != draftConfig.InklingDraft ||
+					(draftKey != "" && targetKey != "" && targetKey != draftKey) {
+					return m.status, errors.New("MLX 主模型與草稿的家族、維度、層數或詞表不相符")
+				}
+				if draftConfig.InklingDraft {
+					draftTargetType = "vision"
 				}
 			default:
-				return m.status, errors.New("指定的 MLX Draft 不是 Runtime 支援的 DFlash 或 MTP 模型")
+				return m.status, errors.New("不支援此 MLX 草稿格式，請選擇 DFlash、DSpine、Inkling DSpark 或 MTP 配對草稿")
 			}
 		}
 		if draftModelArgument == modelArgument {
@@ -589,9 +606,9 @@ func (m *Manager) startMLXLocked(
 		if draftKind == "mtp" {
 			args = append(args, "--mtp-draft", draftModelArgument)
 		} else {
-			// DFlash 目前只使用 language target，因此明確覆寫可能沿用的 Vision 設定。
+			// Inkling 的文字核心使用 VLM registry，其餘草稿由 LLM registry 載入。
 			args = append(args,
-				"--model-type", "text",
+				"--model-type", draftTargetType,
 				"--dflash-draft", draftModelArgument,
 			)
 		}
@@ -2657,7 +2674,8 @@ func listMLXModels(directory string, draftsOnly bool) ([]domain.ModelFile, error
 			ModifiedAt:      modified,
 			Architecture:    architecture,
 			RuntimeUntested: runtimeUntested,
-			DFlashSupported: !runtimeUntested && !isDraft && isSupportedDFlashTargetArchitecture(architecture),
+			DFlashSupported: !runtimeUntested && !isDraft && isMLXFeatureTarget(architecture),
+			DFlashPairKey:   configuration.pairKey(),
 			DFlashDraft:     isDFlashDraft,
 			DFlashVariant:   mlxDFlashVariant(configuration),
 			MTPSupported:    !runtimeUntested && !isDraft && isSupportedMLXMTPConfiguration(configuration),
@@ -2686,6 +2704,11 @@ func listMLXModels(directory string, draftsOnly bool) ([]domain.ModelFile, error
 }
 
 type mlxModelConfiguration struct {
+	InklingDraft bool `json:"-"`
+	TargetLayers int  `json:"num_target_layers"`
+	MTPConfig    struct {
+		MarkovHeadType string `json:"markov_head_type"`
+	} `json:"mtp_config"`
 	Architectures         []string        `json:"architectures"`
 	ModelType             string          `json:"model_type"`
 	TextConfig            json.RawMessage `json:"text_config"`
@@ -2756,11 +2779,6 @@ func isSupportedMLXMTPConfiguration(configuration mlxModelConfiguration) bool {
 func isMLXMTPDraftDirectory(directory string) bool {
 	configuration, err := readMLXModelConfiguration(directory)
 	return err == nil && isMLXMTPDraftConfiguration(configuration)
-}
-
-func isSupportedMLXMTPDraftDirectory(directory string) bool {
-	configuration, err := readMLXModelConfiguration(directory)
-	return err == nil && isSupportedMLXMTPDraftConfiguration(configuration)
 }
 
 func isSupportedMLXMTPTargetDirectory(directory string) bool {
@@ -2853,7 +2871,49 @@ func readMLXModelConfiguration(directory string) (mlxModelConfiguration, error) 
 	if err := json.Unmarshal(content, &configuration); err != nil {
 		return mlxModelConfiguration{}, err
 	}
+	if configuration.ModelType == "inkling2_loop" && configuration.MTPConfig.MarkovHeadType == "rnn_hidden" {
+		entries, err := os.ReadDir(directory)
+		if err != nil {
+			return configuration, err
+		}
+		var draft, main bool
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			switch name := entry.Name(); {
+			case name == "mtp.safetensors":
+				draft = true
+			case name == "model.safetensors.index.json" || (strings.HasSuffix(name, ".safetensors") && name != "spine.safetensors"):
+				main = true
+			}
+		}
+		configuration.InklingDraft = draft && !main
+	}
 	return configuration, nil
+}
+
+func isMLXFeatureTarget(architecture string) bool {
+	return architecture == "inkling2_loop" || isSupportedDFlashTargetArchitecture(architecture) ||
+		architecture == "qwen3_5_text"
+}
+
+func (c mlxModelConfiguration) pairKey() string {
+	if c.ModelType == "inkling2_loop" {
+		return c.ModelType
+	}
+	if !isMLXFeatureTarget(c.ModelType) {
+		return ""
+	}
+	text := c.effectiveTextConfiguration()
+	layers := text.HiddenLayers
+	if isMLXDFlashDraftConfiguration(c) {
+		layers = c.TargetLayers
+	}
+	if text.HiddenSize <= 0 || layers <= 0 || text.VocabularySize <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("qwen:%d:%d:%d", text.HiddenSize, layers, text.VocabularySize)
 }
 
 func isMLXDFlashDraftDirectory(directory string) bool {
@@ -2862,25 +2922,21 @@ func isMLXDFlashDraftDirectory(directory string) bool {
 }
 
 func isMLXDFlashDraftConfiguration(configuration mlxModelConfiguration) bool {
+	if configuration.InklingDraft {
+		return true
+	}
 	for _, architecture := range configuration.Architectures {
-		if architecture == "DFlashDraftModel" || architecture == "DFlash2DraftModel" {
+		if architecture == "DFlashDraftModel" || architecture == "DFlash2DraftModel" || architecture == "DSpineDraftModel" {
 			return true
 		}
 	}
 	return false
 }
 
-func isSupportedMLXDFlashDraftDirectory(directory string) bool {
-	configuration, err := readMLXModelConfiguration(directory)
-	return err == nil && isSupportedMLXDFlashDraftConfiguration(configuration)
-}
-
-func isSupportedMLXDFlashTargetDirectory(directory string) bool {
-	configuration, err := readMLXModelConfiguration(directory)
-	return err == nil && !isMLXDFlashDraftConfiguration(configuration) && isSupportedDFlashTargetArchitecture(configuration.ModelType)
-}
-
 func isSupportedMLXDFlashDraftConfiguration(configuration mlxModelConfiguration) bool {
+	if configuration.InklingDraft {
+		return true
+	}
 	if !isSupportedDFlashTargetArchitecture(configuration.ModelType) {
 		return false
 	}
@@ -2891,7 +2947,7 @@ func isSupportedMLXDFlashDraftConfiguration(configuration mlxModelConfiguration)
 			foundVariants++
 			isDFlash2 = true
 		}
-		if architecture == "DFlashDraftModel" {
+		if architecture == "DFlashDraftModel" || architecture == "DSpineDraftModel" {
 			foundVariants++
 		}
 	}
@@ -2918,7 +2974,13 @@ func isSupportedMLXDFlashDraftConfiguration(configuration mlxModelConfiguration)
 }
 
 func mlxDFlashVariant(configuration mlxModelConfiguration) string {
+	if configuration.InklingDraft {
+		return "dspark"
+	}
 	for _, architecture := range configuration.Architectures {
+		if architecture == "DSpineDraftModel" {
+			return "dspine"
+		}
 		if architecture == "DFlash2DraftModel" {
 			return "dflash2"
 		}

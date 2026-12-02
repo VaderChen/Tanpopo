@@ -38,6 +38,25 @@ final class DFlashExecutionTests: XCTestCase {
         }
     }
 
+    func testForkCommitsOnlyVerifiedPrefixToCallerCache() throws {
+        for rejected in [nil, 0, 1] as [Int?] {
+            let target = CountingTarget(fork: true)
+            let list = CacheList(KVCacheSimple(), ArraysCache(size: 1))
+            var iterator = try DFlashSpeculativeTokenIterator(
+                input: LMInput(tokens: MLXArray([1, 2, 3]).reshaped(1, 3)), target: target,
+                drafter: CountingDrafter(sparse: false, rejection: rejected),
+                targetCache: [list], parameters: GenerateParameters(maxTokens: 11, temperature: 0),
+                blockSize: 4)
+            var tokens = [Int]()
+            while let token = iterator.next() { tokens.append(token) }
+            let expected = (4..<15).map { $0 % 8 }
+            XCTAssertEqual(tokens, expected)
+            XCTAssertEqual(list[0].state[0][0, 0, 0..., 0].asArray(Int.self),
+                           [1, 2, 3] + Array(expected.dropLast()))
+            XCTAssertEqual(list[1].state[0].item(Int.self), expected[expected.count - 2])
+        }
+    }
+
     func testGreedyAndSamplingPreserveAcceptedPrefixAndCache() throws {
         for temperature: Float in [0, 0.8] {
             for sparse in [false, true] {
@@ -84,6 +103,11 @@ private final class CountingTarget: Module, DFlashTargetModel, KVCacheDimensionP
     let dflashLayerCount = 1
     let dflashVocabularySize = 8
     let dflashSupportsNonTrimmableCacheRollback = false
+    let dflashForkVerificationCache: Bool
+    init(fork: Bool = false) {
+        dflashForkVerificationCache = fork
+        super.init()
+    }
     var kvHeads: [Int] { [1] }
 
     func prepare(_ input: LMInput, cache: [KVCache], windowSize: Int?) throws -> PrepareResult {
@@ -103,7 +127,12 @@ private final class CountingTarget: Module, DFlashTargetModel, KVCacheDimensionP
                        captureRollback: Bool) -> DFlashTargetOutput {
         let hidden = dflashEmbed(inputs)
         let kv = hidden.expandedDimensions(axis: 1)
-        _ = cache?.first?.update(keys: kv, values: kv)
+        if let list = cache?.first as? CacheList, let memory = list[1] as? ArraysCache {
+            _ = list[0].update(keys: kv, values: kv)
+            memory[0] = inputs[0, -1]
+        } else {
+            _ = cache?.first?.update(keys: kv, values: kv)
+        }
         return DFlashTargetOutput(logits: dflashComputeLogits(hidden), hiddenStates: hidden)
     }
 }

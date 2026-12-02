@@ -19,7 +19,7 @@ DSpine 在草稿網路的每一層，把前一個位置預測的特徵透過閘�
 | **Inkling-2-Mini** | 本次未找到可與站台 Q4／Q8 主模型配對的公開 DSpine 權重。站上已有實測過的 Q8_0 DSpark 草稿。若另行訓練 DSpine，應與現有 1M 自適應 DSpark 比較。[Inkling 草稿說明](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/blob/main/dspark/README.md) · [站台 DSpark 基準](INKLING2-MINI.md) |
 | **Qwen3.8-Flash-Next** | 社群預覽版配對指定的 NVFP4 主模型，另需對四條 HC 隱藏狀態取平均、使用有效的 W8 輸出頭及候選詞表映射。作者根據離線接受率與服務元件測量，估計吞吐量只有原生 MTP 的 0.6–0.7 倍。這是成本估算，實際部署優先沿用原生 MTP。[預覽版評估](https://huggingface.co/ProCreations/Qwen3.8-Flash-Next-DSpine-preview/blob/ec111d333c0646ede8a4eacdf0d39efb14912a6e/README.md) · [推論所需資料](https://huggingface.co/ProCreations/Qwen3.8-Flash-Next-DSpine-preview/blob/ec111d333c0646ede8a4eacdf0d39efb14912a6e/inference.json) |
 | **GLM-5.3-Flash** | 已有跨家族的 DSpine 研究權重，使用另一種設定與張量布局。發布者指出公開版本慢於 DFlash2，後續在結構化輸出取得較佳成績的權重尚未釋出。[GLM 草稿的發布狀態](https://huggingface.co/0xSero/GLM-5.3-Flash-DSpine/blob/b72356162dab7b4f7105dc1a4ba2dd5a88fd2d3d/README.md) |
-| **Apple Silicon** | 本專案加上原生補丁後已編譯 Metal 版 llama-server 並查到 `draft-dspine` 選項，本站效能數據來自 Linux Vulkan。騰訊另有 Qwen3-8B 的 Python MLX 參考實作。Tanpopo 的 Swift mlx-server 在這條草稿載入路徑接受 DFlash／DFlash2。支援 DSpine 需要移植逐層特徵注入與候選分數計算，並驗證目標層擷取、快取回復及多輪取樣。[官方 MLX 實作](https://github.com/Tencent/DSpine/tree/75cade7ab0307fc2daac8eda95337705226b217e/dspine_mlx) · [Swift 草稿載入條件](../mlx-server/Vendor/mlx-swift-lm/Libraries/MLXLLM/Models/DFlash.swift) |
+| **Apple Silicon** | 本專案加上原生補丁後已編譯 Metal 版 llama-server 並查到 `draft-dspine` 選項，本站效能數據來自 Linux Vulkan。騰訊另有 Qwen3-8B 的 Python MLX 參考實作。Tanpopo 已在 Swift mlx-server 接入騰訊格式的 DSpine 草稿，包含逐層特徵寫回與候選重新評分。Apple Silicon 的實際生成、接受率與速度待測。[Swift MLX 啟用方式](#swift-mlx-實驗模式) · [官方 MLX 實作](https://github.com/Tencent/DSpine/tree/75cade7ab0307fc2daac8eda95337705226b217e/dspine_mlx) · [Swift 草稿載入條件](../mlx-server/Vendor/mlx-swift-lm/Libraries/MLXLLM/Models/DFlash.swift) |
 
 ### 從 Qwen3-8B 開始
 
@@ -121,3 +121,24 @@ Inkling 已有本站實測的 DSpark。以 Kolibri 的方式加入相鄰位置�
    ```
 
 4. 在 Tanpopo 選用 **Qwen3.8-27B（AMD Vulkan，DSpine，256K）**，系統會從站台的 8080 啟動。啟動器核對草稿摘要並傳入 `--spec-type draft-dspine`、`-md` 與設定的草稿長度。若要重現 BF16 基準，將站台設定中的 `draft`、`draft_sha256` 換回記錄所列的 BF16 檔案與摘要，設 `draft_n_max=7`、`draft_p_min=0`，再經由 Tanpopo 重新啟動。要回到 Inkling 時選回原模型、圖片投影器與 **Inkling-2-Mini（AMD Vulkan，1M，自適應 DSpark）**。[站台設定格式](../scripts/inkling-runtime/README.md)
+
+## Swift MLX 實驗模式
+
+從 [Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103) 的 Apple Silicon DMG 安裝程式，內含本版 mlx-server。執行狀態頁選擇 **mlx-server**、主模型及 **MLX DSpark（實驗，Greedy）** 或 **MLX DSpine（實驗，Greedy）**，關閉 KV Cache 量化，再開啟推測解碼開關。主模型和草稿各放在 MLX 模型根目錄下的獨立目錄。草稿沿用 `--dflash-draft` 入口，由設定與權重辨識實際方法。
+
+| 方法 | 主模型目錄 | 草稿目錄 |
+| --- | --- | --- |
+| DSpark | Inkling-2-Mini 的 MLX 4-bit 或 8-bit safetensors 與 tokenizer | 同一版原廠的 `config.json` 與 `mtp.safetensors`。草稿使用四個目標訪次，並依已選 token 更新循環輸出頭。[原廠檔案](https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9) |
+| DSpine | Qwen3-8B 或 Qwen3.8-27B 的對應 MLX 文字模型與 tokenizer | 騰訊同一基底模型的 `config.json` 與原版 BF16 草稿 safetensors。每層傳遞前一格的特徵，最後以已選 token 重新計算候選分數。[8B 草稿](https://huggingface.co/tencent/Qwen3-8B-DSpine-b16/tree/3b1e69d0354f9281fd6d9e3ca0cbf39c8185db63) · [27B 草稿](https://huggingface.co/tencent/Qwen3.8-27B-DSpine-b16/tree/260a6c23070ca873ff1a5f33b7119ac3f6a245ee) |
+
+以下兩條命令各啟動一組服務，路徑請換成實際目錄。
+
+```sh
+mlx-server --model /models/Inkling-2-Mini-4bit --model-type vision \
+  --dflash-draft /models/Inkling-2-Mini-DSpark --dflash-block-size 5
+
+mlx-server --model /models/Qwen3-8B-4bit --model-type text \
+  --dflash-draft /models/Qwen3-8B-DSpine-b16 --dflash-block-size 5
+```
+
+區塊長度包含一個錨點，設為 5 時每輪至多提出 4 個 token。Inkling 文字請求使用 DSpark，帶圖片的請求走原有視覺生成。啟動日誌的 `variant=dspark` 或 `variant=dspine` 可辨識載入的草稿，文字生成結束後可查 `dflash_proposed`、`dflash_accepted`。實機驗收時，在相同主模型與提示下比較開關草稿的貪婪輸出，再測非零溫度、跨過滑動視窗的長提示及部分拒絕後的連續生成。上述 Swift 路徑尚待實機驗證，前文的 Radeon 數據僅適用於 GGUF 引擎。

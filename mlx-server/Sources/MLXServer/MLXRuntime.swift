@@ -212,10 +212,6 @@ actor MLXRuntime {
                 throw DFlashError.unsupportedGeneration(
                     "GGUF Target 目前使用一般 MLX 生成；DFlash 請搭配 MLX safetensors Target。")
             }
-            guard kind != .vision else {
-                throw DFlashError.unsupportedGeneration(
-                    "DFlash 目前只支援 language target model。")
-            }
             let draftDirectory = URL(fileURLWithPath: draftPath, isDirectory: true)
             let drafter = try DFlashModelFactory.load(from: draftDirectory)
             guard let container else {
@@ -573,7 +569,7 @@ actor MLXRuntime {
                 wiredMemoryTicket: wiredMemoryTicket)
         }
         if dflashDrafter != nil,
-           let fallbackReason = dflashFallbackReason(parameters: parameters) {
+           let fallbackReason = dflashFallbackReason(input: prepared, parameters: parameters) {
             fputs("DFlash fallback to standard generation: \(fallbackReason)\n", stderr)
             return try await container.generate(
                 input: prepared,
@@ -597,7 +593,10 @@ actor MLXRuntime {
         )
     }
 
-    private func dflashFallbackReason(parameters: GenerateParameters) -> String? {
+    private func dflashFallbackReason(input: LMInput, parameters: GenerateParameters) -> String? {
+        if input.image != nil || input.video != nil || input.audio != nil {
+            return "多模態輸入由主模型直接生成"
+        }
         if parameters.maxKVSize != nil {
             return "DFlash 目前不支援 rotating target KV Cache"
         }

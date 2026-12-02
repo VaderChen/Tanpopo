@@ -2,9 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[최신 릴리스 · Tanpopo 1.26.1202 build 1004](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1004)
+[최신 릴리스 · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
-**Radeon 8060S에서 검증한 Inkling 계층 간 디코딩 실험.** 새로 학습한 투영을 통해 DSpark 초안의 각 후보 위치가 바로 앞 위치의 상태를 읽습니다. 프롬프트마다 두 번 측정한 결과, 영어 설명은 기존 초안에서 27.92, 계층 간 초안에서 27.34 tokens/s였고 번체 중국어 설명은 약 27 tokens/s였습니다. Linux Vulkan 엔진과 원본 Q8_0 초안에 적용하는 패치를 배포합니다. Qwen3.8-27B용 DSpine은 별도 소스 빌드 절차를 제공합니다. [Inkling 설정 및 측정 결과](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞) · [Qwen DSpine](docs/DSPINE.md)
+**Apple Silicon용 Swift MLX에 실험적인 추측 디코딩을 추가했습니다.** Inkling-2-Mini에는 공식 DSpark 초안을, Qwen3-8B와 Qwen3.8-27B에는 각 모델에 맞는 Tencent DSpine 초안을 지정하세요. build 1004의 Radeon 8060S용 Vulkan 엔진과 Inkling 계층 간 초안 차이 파일도 함께 제공합니다. [MLX 설정](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 측정 결과](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 
 모델 다운로드 화면의 자주 사용하는 모델 목록에서 30B급 **Inkling-2-Mini**를 선택할 수 있습니다. llama-server에서는 **UD-Q4_K_XL** 또는 **UD-Q8_K_XL**을, Apple Silicon에서는 **4-bit MLX** 또는 **8-bit MLX**를 선택하세요. 두 MLX 모델 모두 M4 Pro에서 텍스트 생성, 이미지 인식, 스트리밍을 확인했습니다. [설치 및 검증 가이드(번체 중국어)](docs/INKLING2-MINI.md)
 
@@ -101,6 +101,8 @@ MMap은 실행 상태 페이지의 ‘고급 설정’ 팝오버에 있는 독�
 | --- | --- | --- |
 | **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | 원본 Q8_0 초안은 채택률에 따라 한 번에 2–7토큰을 제안합니다. 릴리스에서 Vulkan 엔진과 실험용 계층 간 초안을 만드는 패치 파일을 받을 수 있습니다. [DSpark 설치](scripts/inkling-runtime/README.md) |
 | **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | DSpine 엔진을 소스에서 빌드하고 호환되는 Tencent 초안을 변환하세요. 검증한 프로필은 Q4_K_M 초안을 사용하며 한 번에 최대 6토큰을 제안합니다. [DSpine 빌드 및 전환](docs/DSPINE.md#重建與切換) |
+
+Swift MLX DSpark는 Inkling-2-Mini 4-bit／8-bit 주 모델과 계층 간 어댑터를 사용할 수 있습니다. DSpine은 해당 Qwen 모델에 맞는 safetensors 초안을 불러옵니다. Apple Silicon 실모델의 생성 결과, 초안 채택률과 속도는 아직 검증 전입니다. [MLX 실행 예시](docs/DSPINE.md#swift-mlx-實驗模式)
 
 ### mlx-server
 

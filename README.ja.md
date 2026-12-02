@@ -2,9 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[最新リリース · Tanpopo 1.26.1202 build 1004](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1004)
+[最新リリース · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
-**Radeon 8060S での Inkling 層間デコード実験。** 新たに学習した投影により、DSpark ドラフトの各候補位置が一つ前の位置を参照できます。各プロンプトを 2 回計測した結果、英語の解説は元のドラフトで 27.92、層間版で 27.34 tokens/s、繁体字中国語の解説は約 27 tokens/s でした。Linux Vulkan エンジンと元の Q8_0 ドラフト用の差分を配布します。Qwen3.8-27B の DSpine には別のソースビルド手順があります。[Inkling の設定と計測](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞) · [Qwen DSpine](docs/DSPINE.md)
+**Apple Silicon の Swift MLX に実験的な投機的デコードを追加しました。** Inkling-2-Mini には公式 DSpark ドラフトを、Qwen3-8B と Qwen3.8-27B にはそれぞれ対応する Tencent の DSpine ドラフトを指定します。build 1004 の Radeon 8060S 用 Vulkan エンジンと Inkling 層間ドラフトの差分も同梱しています。[MLX の設定](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux の実測結果](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 
 「モデルのダウンロード」のよく使うモデル一覧から、30B クラスの **Inkling-2-Mini** を選択できます。llama-server 用には **UD-Q4_K_XL** と **UD-Q8_K_XL**、Apple Silicon 用には **4-bit MLX** と **8-bit MLX** を用意しました。両方の MLX 版でテキスト生成、画像認識、ストリーミングを M4 Pro 上で確認しました。[セットアップと検証結果（繁体字中国語）](docs/INKLING2-MINI.md)
 
@@ -101,6 +101,8 @@ MMap は実行状態ページの「詳細設定」ポップオーバーにある
 | --- | --- | --- |
 | **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | 元の Q8_0 ドラフトは採用率に応じて 1 回に 2–7 トークンを提案します。リリースには Vulkan エンジンと、実験的な層間ドラフトを生成する差分ファイルがあります。[DSpark の導入](scripts/inkling-runtime/README.md) |
 | **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | DSpine エンジンをソースからビルドし、対応する Tencent のドラフトを変換します。検証済みの設定では Q4_K_M ドラフトが 1 回に最大 6 トークンを提案します。[DSpine のビルドと切り替え](docs/DSPINE.md#重建與切換) |
+
+Swift MLX の DSpark は Inkling-2-Mini の 4-bit／8-bit 主モデルに対応し、層間アダプターも選べます。DSpine は対応する Qwen の safetensors ドラフトを読み込みます。Apple Silicon 上での実モデルの生成、採用率、速度は今後の検証項目です。[MLX の起動例](docs/DSPINE.md#swift-mlx-實驗模式)
 
 ### mlx-server
 

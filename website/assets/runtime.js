@@ -228,7 +228,14 @@
 
   function matchedDraftModel(target = selectedModel(), command = selectedCommand()) {
     const wantsMTP = commandUsesMTP(command);
-    const candidates = state.draftModels.filter(wantsMTP ? isMTPDraftModel : isDFlashDraftModel);
+    const requiredVariant = { "mlx-dspark": "dspark", "mlx-dspine": "dspine" }[command?.id];
+    const candidates = state.draftModels.filter((draft) => {
+      if (wantsMTP) return isMTPDraftModel(draft);
+      if (!isDFlashDraftModel(draft) || (requiredVariant && draft.dflash_variant !== requiredVariant)) return false;
+      if (target?.format !== "mlx") return true;
+      if ((target.architecture === "inkling2_loop") !== (draft.dflash_variant === "dspark")) return false;
+      return !target.dflash_pair_key || !draft.dflash_pair_key || target.dflash_pair_key === draft.dflash_pair_key;
+    });
     const configuredPath = String(command?.draft_model || "").trim();
     if (configuredPath) {
       return candidates.find((model) => model.path === configuredPath) || null;

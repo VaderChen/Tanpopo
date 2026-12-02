@@ -36,7 +36,7 @@ enum GGUFRecurrentPromotionPolicy: String, Sendable {
 }
 
 struct ServerConfiguration: Sendable {
-    static let version = "1.5.0-mlxswiftlm-3.31.4-gguf-dflash2-mtp-mmap-fastgguf-cache12-rdma11-splash1-qwen4mtp1-disk1-inkling1"
+    static let version = "1.5.0-mlxswiftlm-3.31.4-gguf-dflash2-mtp-mmap-fastgguf-cache12-rdma11-splash1-qwen4mtp1-disk1-inkling1-spine1"
 
     var modelPath = ""
     var mmprojPath: String?
@@ -454,7 +454,7 @@ struct ServerConfiguration: Sendable {
       --no-thinking                強制關閉思考
       --openloader-access-control <檔案>
                                    Tanpopo 金鑰與 IP 白名單策略快照
-      --dflash-draft <模型目錄>    啟用原生 MLX DFlash 1／2（Qwen3／Qwen3.5）
+      --dflash-draft <模型目錄>    依目錄載入 MLX DFlash 1／2、DSpine 或 Inkling DSpark
       --dflash-block-size <數量>   DFlash block size，預設 5，且不超過訓練值
       --mtp-draft <目錄或 GGUF>       啟用原生 MLX Multi-Token Prediction 草稿模型
       --mtp-block-size <數量>      MTP 驗證區塊大小，預設 2，且不超過模型上限

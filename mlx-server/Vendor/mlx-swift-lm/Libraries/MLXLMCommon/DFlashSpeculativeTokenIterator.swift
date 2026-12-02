@@ -48,7 +48,8 @@ public struct DFlashSpeculativeTokenIterator: TokenIteratorProtocol {
         guard input.image == nil, input.video == nil, input.audio == nil else {
             throw DFlashError.unsupportedGeneration("DFlash 目前只支援文生文模型。")
         }
-        guard input.text.tokens.ndim == 1 else {
+        let tokens = input.text.tokens
+        guard tokens.ndim == 1 || (tokens.ndim == 2 && tokens.dim(0) == 1) else {
             throw DFlashError.unsupportedGeneration("DFlash 目前只支援 batch size 1。")
         }
         guard parameters.maxKVSize == nil else {
@@ -87,7 +88,7 @@ public struct DFlashSpeculativeTokenIterator: TokenIteratorProtocol {
         self.targetCache = targetCache ?? target.newCache(parameters: parameters)
         self.draftCache = draftCache ?? drafter.newCache()
         guard canTrimPromptCache(self.targetCache)
-                || target.dflashSupportsNonTrimmableCacheRollback else {
+                || target.dflashSupportsNonTrimmableCacheRollback || target.dflashForkVerificationCache else {
             throw DFlashError.unsupportedGeneration("target KV Cache 必須可回滾。")
         }
 
@@ -113,7 +114,7 @@ public struct DFlashSpeculativeTokenIterator: TokenIteratorProtocol {
 
     mutating func prepare(input: LMInput, prefillStepSize: Int) throws {
         try GenerationSafety.checkCancellation()
-        let prompt = input.text.tokens
+        let prompt = input.text.tokens.flattened()
         guard prompt.size > 0 else {
             throw DFlashError.unsupportedGeneration("prompt 不可為空。")
         }
@@ -327,11 +328,14 @@ public struct DFlashSpeculativeTokenIterator: TokenIteratorProtocol {
         asyncEval(proposed)
 
         let verifyTokens = concatenated([anchor, proposed])
+        // Inkling 的卷積與滑動視窗狀態必須一同提交。驗證在獨立快取進行。
+        let fork = target.dflashForkVerificationCache
+        let verifyCache = fork ? targetCache.map { $0.copy() } : targetCache
         let verified = target.dflashForward(
             verifyTokens[.newAxis],
-            cache: targetCache,
+            cache: verifyCache,
             captureLayerIDs: drafter.dflashDescriptor.targetLayerIDs,
-            captureRollback: true
+            captureRollback: !fork
         )
 
         let proposedList: [Int]
@@ -385,7 +389,25 @@ public struct DFlashSpeculativeTokenIterator: TokenIteratorProtocol {
         pendingTokens.append(correctionToken)
 
         let rejected = draftCount - accepted
-        if rejected > 0, let rollback = verified.rollback {
+        var committedHidden = verified.hiddenStates[0..., ..<(accepted + 1), 0...]
+        if fork {
+            if rejected == 0 {
+                for index in targetCache.indices {
+                    let verified = verifyCache[index]
+                    if let list = targetCache[index] as? CacheList, let fork = verified as? CacheList {
+                        list.adoptVerifiedChildren(from: fork)
+                    } else {
+                        targetCache[index].state = verified.state
+                        targetCache[index].metaState = verified.metaState
+                    }
+                }
+            } else {
+                committedHidden = target.dflashForward(
+                    verifyTokens[..<(accepted + 1)][.newAxis], cache: targetCache,
+                    captureLayerIDs: drafter.dflashDescriptor.targetLayerIDs,
+                    captureRollback: false).hiddenStates
+            }
+        } else if rejected > 0, let rollback = verified.rollback {
             try rollback.commit(
                 acceptedInputCount: accepted + 1,
                 rejectedInputCount: rejected
@@ -398,7 +420,7 @@ public struct DFlashSpeculativeTokenIterator: TokenIteratorProtocol {
             }
         }
 
-        targetHiddenStates = verified.hiddenStates[0..., ..<(accepted + 1), 0...]
+        targetHiddenStates = committedHidden
         anchor = correction.flattened()
         proposedCount += draftCount
         acceptedCount += accepted

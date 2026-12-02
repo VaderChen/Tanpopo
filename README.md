@@ -2,9 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[Latest release · Tanpopo 1.26.1202 build 1004](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1004)
+[Latest release · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
-**Experimental Inkling decoding on Radeon 8060S.** A trained cross-layer adapter lets each position in the DSpark draft read the preceding position. In two runs per prompt, English generation averaged 27.34 tokens/s with the adapter and 27.92 with the original draft. Chinese prose stayed near 27 tokens/s. The release includes the Linux Vulkan engine and a small patch for the original Q8_0 draft. The Qwen3.8-27B DSpine profile has a separate source build. [Inkling setup and measurements](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞) · [Qwen DSpine](docs/DSPINE.md)
+**Apple Silicon gains experimental speculative decoding in Swift MLX.** Pair Inkling-2-Mini with its DSpark draft, or Qwen3-8B and Qwen3.8-27B with their respective Tencent DSpine drafts. The release also includes the Radeon 8060S Vulkan engine and Inkling cross-layer draft delta from build 1004. [MLX setup](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux measurements](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 
 Open **Model downloads → Popular models → 30B class** and select Inkling-2-Mini. Choose **UD-Q4_K_XL** or **UD-Q8_K_XL** for llama-server. On Apple Silicon, choose **4-bit MLX** or **8-bit MLX** for native text and image inference. Both MLX checkpoints passed text, image and streaming smoke tests on an M4 Pro. [Inkling setup and validation](docs/INKLING2-MINI.md)
 
@@ -106,6 +106,8 @@ Both GGUF pairs below passed inference tests through Tanpopo on a Radeon 8060S. 
 | --- | --- | --- |
 | **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | The original Q8_0 draft proposes 2–7 tokens per round, depending on acceptance. The release provides the Vulkan engine and an optional patch for the experimental cross-layer draft. [Set up DSpark](scripts/inkling-runtime/README.md) |
 | **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | Build the DSpine engine from source and convert the matching Tencent draft. The verified profile uses a Q4_K_M draft and proposes up to 6 tokens per round. [Build and select DSpine](docs/DSPINE.md#重建與切換) |
+
+The Swift MLX runtime also has experimental support for Inkling DSpark and Tencent Qwen DSpine from safetensors. Inkling accepts an optional cross-layer adapter. Apple Silicon inference and throughput are pending verification. [MLX model pairs and launch commands](docs/DSPINE.md#swift-mlx-實驗模式)
 
 ### mlx-server
 

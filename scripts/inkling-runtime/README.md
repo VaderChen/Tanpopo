@@ -2,18 +2,18 @@
 
 ## 使用 Radeon 8060S 的獨立引擎
 
-AMD Ryzen AI Max+ 395 與 Radeon 8060S（gfx1151）使用者可從 GitHub Release 下載檔名結尾為 `-inkling-vulkan-gfx1151.tar.gz` 的附件。這個原生 CPU 建置在 Ubuntu 24.04 x86_64、Mesa RADV 上驗證。其他 CPU 與 GPU 可依原始碼重建。主模型及草稿需自行下載。[來源與重建指南](https://github.com/VaderChen/Tanpopo/tree/v1.26.1202-build-1004/llama-runtime/patches/unsloth-b12649)
+AMD Ryzen AI Max+ 395 與 Radeon 8060S（gfx1151）使用者可從 GitHub Release 下載檔名結尾為 `-inkling-vulkan-gfx1151.tar.gz` 的附件。這個原生 CPU 建置在 Ubuntu 24.04 x86_64、Mesa RADV 上驗證。其他 CPU 與 GPU 可依原始碼重建。主模型及草稿需自行下載。[來源與重建指南](https://github.com/VaderChen/Tanpopo/tree/v1.26.1202-build-1103/llama-runtime/patches/unsloth-b12649)
 
-本版引擎可使用原廠 Q8_0 DSpark 或本次訓練的跨層草稿。它需要 Vulkan loader、libgomp、glibc 2.38 與提供 `GLIBCXX_3.4.32` 的 libstdc++。Local_AMD1 在 1M 配置下量到跨層版英文 27.34 tokens/s，原版 27.92。部署時可依自己的提示對照。公開建置以 8K 單槽通過文字、圖片與草稿接受測試。[發行檔驗證](https://github.com/VaderChen/Tanpopo/blob/v1.26.1202-build-1004/docs/validation/inkling-spine-gfx1151-release-2026-12-02.json) · [逐題實測](https://github.com/VaderChen/Tanpopo/blob/v1.26.1202-build-1004/docs/validation/local-amd1-inkling-spine-2026-12-02.json)
+本版引擎可使用原廠 Q8_0 DSpark 或本次訓練的跨層草稿。它需要 Vulkan loader、libgomp、glibc 2.38 與提供 `GLIBCXX_3.4.32` 的 libstdc++。Local_AMD1 在 1M 配置下量到跨層版英文 27.34 tokens/s，原版 27.92。部署時可依自己的提示對照。公開建置以 8K 單槽通過文字、圖片與草稿接受測試。[發行檔驗證](https://github.com/VaderChen/Tanpopo/blob/v1.26.1202-build-1103/docs/validation/inkling-spine-gfx1151-release-2026-12-02.json) · [逐題實測](https://github.com/VaderChen/Tanpopo/blob/v1.26.1202-build-1103/docs/validation/local-amd1-inkling-spine-2026-12-02.json)
 
 ### 套用跨層草稿差異檔
 
-下載 Release 的 `-inkling-dspark-adjacent.patch.zst` 與指定版本的原廠 DSpark Q8_0 檔案。使用下列命令產生新 GGUF，原檔可繼續作為速度對照。主模型選 Inkling-2-Mini UD-Q4_K_XL，啟動時將下方的 `DRAFT` 指向新 GGUF。[原版草稿](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/blob/45fd08764f2b0bf16b03a5483a80e5c7aaec8772/dspark-Inkling-2-Mini-Q8_0.gguf) · [Release 附件與摘要](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1004)
+下載 Release 的 `-inkling-dspark-adjacent.patch.zst` 與指定版本的原廠 DSpark Q8_0 檔案。使用下列命令產生新 GGUF，原檔可繼續作為速度對照。主模型選 Inkling-2-Mini UD-Q4_K_XL，啟動時將下方的 `DRAFT` 指向新 GGUF。[原版草稿](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/blob/45fd08764f2b0bf16b03a5483a80e5c7aaec8772/dspark-Inkling-2-Mini-Q8_0.gguf) · [Release 附件與摘要](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
 ```bash
 set -e
 base=dspark-Inkling-2-Mini-Q8_0.gguf
-delta=Tanpopo-1.26.1202-build-1004-inkling-dspark-adjacent.patch.zst
+delta=Tanpopo-1.26.1202-build-1103-inkling-dspark-adjacent.patch.zst
 out=dspark-Inkling-2-Mini-Q8_0-adjacent.gguf
 echo "2ec78510da837e8fc3be54a14757a0c5fbd2d8d9e85a0d92853fafdf674f3773  $base" | sha256sum -c -
 echo "2d36bd465ea4e6c99a88fe658ab77667454339ae4e585c4be973870ae3fd5be8  $delta" | sha256sum -c -

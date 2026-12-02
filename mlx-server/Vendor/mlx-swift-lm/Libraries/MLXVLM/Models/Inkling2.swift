@@ -1380,7 +1380,8 @@ private final class Inkling2TextModel: Module {
 
     /// The final hidden states before the norm's output, for the rows of `outputRows`.
     func callAsFunction(
-        _ embeddings: MLXArray, cache: [KVCache]?, outputRows: Range<Int>? = nil
+        _ embeddings: MLXArray, cache: [KVCache]?, outputRows: Range<Int>? = nil,
+        capture: ((Int, MLXArray) -> Void)? = nil
     ) -> MLXArray {
         var hidden = embeddings
         let caches = cache?.map { $0 as? CacheList }
@@ -1394,6 +1395,7 @@ private final class Inkling2TextModel: Module {
         var blocks: MLXArray?
         func run(_ layerRange: Range<Int>, messages: MLXArray?) {
             for (index, layer) in layerRange.enumerated() {
+                capture?(visit, hidden)
                 (hidden, blocks) = layers[layer](
                     hidden, blocks: blocks, cache: caches?[visit], convolutionMask: convolutionMask,
                     messages: messages.map { ($0, index) }, masks: masks)
@@ -1432,7 +1434,9 @@ private final class Inkling2TextModel: Module {
         }
         let normed = unweightedRMSNorm(hidden.asType(.float32))
         let output = finalInput(finalBlocks, normed)[.ellipsis, 0, 0...]
-        return norm(output).asType(hidden.dtype)
+        let result = norm(output).asType(hidden.dtype)
+        capture?(visit, result)
+        return result
     }
 }
 
@@ -1530,6 +1534,10 @@ public final class Inkling2: Module, VLMModel, KVCacheDimensionProvider, ModelCh
         logits(languageModel(languageModel.embed(inputs), cache: cache))
     }
 
+    public func includesWeightFile(_ url: URL) -> Bool {
+        !["mtp.safetensors", "spine.safetensors"].contains(url.lastPathComponent)
+    }
+
     public func checkpointPath(for modulePath: String) -> String {
         modulePath == "lm_head" ? modulePath : "model." + modulePath
     }
@@ -1561,6 +1569,31 @@ public final class Inkling2: Module, VLMModel, KVCacheDimensionProvider, ModelCh
             }
         }
         return weights
+    }
+}
+
+extension Inkling2: DFlashTargetModel {
+    public var dflashModelType: String { "inkling2_loop" }
+    public var dflashHiddenSize: Int { config.textConfiguration.hiddenSize }
+    public var dflashLayerCount: Int { languageModel.visits.count }
+    public var dflashVocabularySize: Int { vocabularySize }
+    public var dflashSupportsNonTrimmableCacheRollback: Bool { false }
+    public var dflashForkVerificationCache: Bool { true }
+
+    public func dflashEmbed(_ tokens: MLXArray) -> MLXArray { languageModel.embed(tokens) }
+    public func dflashComputeLogits(_ hiddenStates: MLXArray) -> MLXArray { logits(hiddenStates) }
+
+    public func dflashForward(
+        _ inputs: MLXArray, cache: [KVCache]?, captureLayerIDs: [Int], captureRollback: Bool
+    ) -> DFlashTargetOutput {
+        let selected = Set(captureLayerIDs)
+        var features = [Int: MLXArray]()
+        let hidden = languageModel(languageModel.embed(inputs), cache: cache) { visit, state in
+            if selected.contains(visit) { features[visit] = state }
+        }
+        let taps = captureLayerIDs.map { features[$0]! }
+        return DFlashTargetOutput(
+            logits: logits(hidden), hiddenStates: taps.isEmpty ? hidden : concatenated(taps, axis: -1))
     }
 }
 

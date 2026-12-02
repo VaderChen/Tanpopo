@@ -251,6 +251,13 @@ public class Qwen3Model: Module, LLMModel, KVCacheDimensionProvider, DFlashTarge
         model.embedTokens(tokens)
     }
 
+    public func dflashCandidateLogits(_ hidden: MLXArray, ids: MLXArray) -> MLXArray {
+        if let rows = dspineCandidateRows(ids, head: lmHead, embedding: model.embedTokens) {
+            return matmul(hidden.asType(.float32), rows.asType(.float32).T)
+        }
+        return takeAlong(dflashComputeLogits(hidden), ids, axis: -1)
+    }
+
     public func dflashComputeLogits(_ hiddenStates: MLXArray) -> MLXArray {
         if let lmHead {
             return lmHead(hiddenStates)

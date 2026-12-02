@@ -22,6 +22,16 @@ Tanpopo 透過原生 `llama-server` 及 Apple Silicon 的 Swift `mlx-server` 支
 
 兩個版本各有四個 safetensors 分片，權重共約 17.31 GB 與 18.09 GB。4-bit／8-bit 依發佈者對一般量化層的命名，路由專家仍保留混合精度。來源為 [MLX Community 4-bit](https://huggingface.co/mlx-community/Inkling-2-Mini-4bit) 與 [Pipe Network 8-bit](https://huggingface.co/pipenetwork/Inkling-2-Mini-MLX-8bit)。
 
+Swift MLX 的文字生成已接入原廠 DSpark 草稿，可配對上述兩種主模型。選用跨層版時，在已套用本專案投影的 GGUF 草稿所在機器執行下列離線轉換，將產出的 `spine.safetensors` 放到原廠 DSpark 草稿目錄，與 `mtp.safetensors` 並列。轉換工具使用 `gguf`、`numpy` 與 `safetensors`，部署端由 Swift 讀取。原版 DSpark 只需要設定與原廠權重。[配對方式與啟動命令](DSPINE.md#swift-mlx-實驗模式)
+
+```sh
+python3 llama-runtime/patches/unsloth-b12649/research-spine/export_mlx.py \
+  /models/Inkling-DSpark-with-spine.gguf /models/Inkling-DSpark/spine.safetensors
+```
+
+投影保留訓練時的來源位置與 GGUF 摘要。套用到 BF16 草稿與 MLX 量化主模型後的數值、接受率與速度仍待實測。
+
+
 Swift 與 Metal 程式移植自 MIT 授權的 [mlx-swift-lm PR #821](https://github.com/ml-explore/mlx-swift-lm/pull/821)。文字模型及核心使用 `09d7821133ba`，影像與訊息框架解析使用 `ba8b1af3f5f1`，並適配專案的 mlx-swift 0.31.6、權重載入器與 OpenAI 相容 API。
 
 ## 搭配 llama-server 使用 GGUF

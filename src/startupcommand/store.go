@@ -21,7 +21,7 @@ type fileData struct {
 }
 
 const (
-	currentFileVersion = 17
+	currentFileVersion = 18
 	defaultContextSize = 256 * 1024
 )
 
@@ -358,6 +358,12 @@ func builtinCommands(fallback domain.StartupCommand, now time.Time) []domain.Sta
 			CreatedAt: now,
 			UpdatedAt: now,
 		},
+	}
+	mlxBase := domain.StartupCommand{Runtime: domain.RuntimeMLXServer, ServerHost: "0.0.0.0", ServerPort: 8080,
+		ContextSize: defaultContextSize, GPULayers: -1, CreatedAt: now, UpdatedAt: now}
+	for _, method := range []string{"DSpark", "DSpine"} {
+		presets = append(presets, newPreset(mlxBase, "mlx-"+strings.ToLower(method), "MLX "+method+"（實驗，Greedy）",
+			[]string{"--temperature", "0", "--dflash-block-size", "5", "--prefill-step-size", "2048"}))
 	}
 	return presets
 }

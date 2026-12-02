@@ -1548,6 +1548,11 @@ public class CacheList: BaseKVCache {
         return result
     }
 
+    /// 整批驗證通過時保留呼叫端持有的 CacheList 身分，並一次提交所有子快取。
+    func adoptVerifiedChildren(from verified: CacheList) {
+        caches = verified.caches
+    }
+
     /// Internal accessor for child caches (used by serialization)
     internal var children: [KVCache] { caches }
 

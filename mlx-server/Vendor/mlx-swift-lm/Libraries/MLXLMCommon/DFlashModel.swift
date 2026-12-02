@@ -35,6 +35,8 @@ public protocol DFlashTargetRollback {
 public enum DFlashVariant: String, Sendable, Equatable {
     case dflash1
     case dflash2
+    case dspine
+    case dspark
 }
 
 /// DFlash proposal 與 Target verification 共用的取樣設定。
@@ -173,6 +175,7 @@ public func dflashResidualDistribution(
 
 /// 可提供 DFlash 中間層特徵的 target model。
 public protocol DFlashTargetModel: LanguageModel {
+    var dflashForkVerificationCache: Bool { get }
     var dflashModelType: String { get }
     var dflashHiddenSize: Int { get }
     var dflashLayerCount: Int { get }
@@ -181,6 +184,7 @@ public protocol DFlashTargetModel: LanguageModel {
 
     func dflashEmbed(_ tokens: MLXArray) -> MLXArray
     func dflashComputeLogits(_ hiddenStates: MLXArray) -> MLXArray
+    func dflashCandidateLogits(_ hidden: MLXArray, ids: MLXArray) -> MLXArray
 
     func dflashForward(
         _ inputs: MLXArray,
@@ -188,6 +192,14 @@ public protocol DFlashTargetModel: LanguageModel {
         captureLayerIDs: [Int],
         captureRollback: Bool
     ) -> DFlashTargetOutput
+}
+
+public extension DFlashTargetModel {
+    var dflashForkVerificationCache: Bool { false }
+
+    func dflashCandidateLogits(_ hidden: MLXArray, ids: MLXArray) -> MLXArray {
+        takeAlong(dflashComputeLogits(hidden), ids, axis: -1)
+    }
 }
 
 /// 與 target 配對及建立 iterator 所需的穩定 metadata。

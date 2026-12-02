@@ -244,3 +244,45 @@ func TestListMLXModelsSkipsComponentsAndEmbeddings(t *testing.T) {
 		t.Fatalf("只應列出可對話的模型，實際：%+v", models)
 	}
 }
+
+func TestMLXFeatureDraftSelection(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, config string, files ...string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.Mkdir(path, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "config.json"), []byte(config), 0644); err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range files {
+			if err := os.WriteFile(filepath.Join(path, file), nil, 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	const inkling = `{"model_type":"inkling2_loop","architectures":["Inkling2LoopForConditionalGeneration"],"mtp_config":{"markov_head_type":"rnn_hidden"}}`
+	write("Inkling-main", inkling, "model.safetensors", "mtp.safetensors")
+	write("Inkling-draft", inkling, "mtp.safetensors", "spine.safetensors")
+	write("Qwen-main", `{"model_type":"qwen3_5","text_config":{"hidden_size":5120,"num_hidden_layers":64,"vocab_size":248320}}`, "model.safetensors")
+	write("Qwen-draft", `{"model_type":"qwen3","architectures":["DSpineDraftModel"],"hidden_size":5120,"num_hidden_layers":5,"num_target_layers":64,"vocab_size":248320,"layer_types":["sliding_attention"],"sliding_window":8192}`, "model.safetensors")
+
+	drafts, err := ListMLXDraftModels(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(drafts) != 2 || drafts[0].DFlashVariant != "dspark" || drafts[1].DFlashVariant != "dspine" {
+		t.Fatalf("草稿清單錯誤：%+v", drafts)
+	}
+	for i, main := range []string{"Inkling-main", "Qwen-main"} {
+		target, err := readMLXModelConfiguration(filepath.Join(root, main))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if isMLXDFlashDraftConfiguration(target) || target.pairKey() == "" || target.pairKey() != drafts[i].DFlashPairKey ||
+			target.pairKey() == drafts[1-i].DFlashPairKey {
+			t.Fatalf("%s 的主模型與草稿配對錯誤", main)
+		}
+	}
+}

@@ -141,6 +141,7 @@ type ModelFile struct {
 	RuntimeUntested      bool      `json:"runtime_untested,omitempty"`
 	DFlashSupported      bool      `json:"dflash_supported"`
 	DFlashDraft          bool      `json:"dflash_draft"`
+	DFlashPairKey        string    `json:"dflash_pair_key,omitempty"`
 	DFlashVariant        string    `json:"dflash_variant,omitempty"`
 	MTPSupported         bool      `json:"mtp_supported"`
 	MTPEmbedded          bool      `json:"mtp_embedded,omitempty"`

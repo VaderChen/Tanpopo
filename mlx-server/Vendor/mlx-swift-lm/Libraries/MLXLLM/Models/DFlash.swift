@@ -8,7 +8,23 @@ import MLXNN
 // MARK: - Configuration
 
 public struct DFlashConfiguration: Decodable, Sendable {
+    struct CodeBridge: Decodable, Sendable {
+        let code_size: Int
+        let rank: Int
+        let eps: Float
+    }
+    struct Refinement: Decodable, Sendable {
+        let kind: String
+        let head_topk: Int
+        let version: Int
+    }
     public struct DraftOptions: Decodable, Sendable {
+        var bridge: CodeBridge? = nil
+        var refinement: Refinement? = nil
+        var causal: Bool? = nil
+        var writeMode: String? = nil
+        var featureLayers: [Int]? = nil
+        var terminal: Bool? = nil
         let blockSize: Int?
         let targetLayerIDs: [Int]
         let maskTokenID: Int
@@ -21,6 +37,12 @@ public struct DFlashConfiguration: Decodable, Sendable {
         let selectorTopK: Int?
 
         enum CodingKeys: String, CodingKey {
+            case bridge = "selected_prefix_code_bridge"
+            case refinement = "selected_prefix_last_write_refine"
+            case causal = "draft_block_causal"
+            case writeMode = "selected_prefix_feature_write_mode"
+            case featureLayers = "selected_prefix_feature_layers"
+            case terminal = "selected_prefix_terminal"
             case blockSize = "block_size"
             case targetLayerIDs = "target_layer_ids"
             case maskTokenID = "mask_token_id"
@@ -131,7 +153,9 @@ public struct DFlashConfiguration: Decodable, Sendable {
         draft.outputMultiplier ?? outputMultiplier
     }
     var variant: DFlashVariant {
-        architectures.contains("DFlash2DraftModel") ? .dflash2 : .dflash1
+        if architectures.contains("DSpineDraftModel") { return .dspine }
+        if architectures.contains("InklingDSpark") { return .dspark }
+        return architectures.contains("DFlash2DraftModel") ? .dflash2 : .dflash1
     }
     var convolutionKernelSize: Int { draft.convolutionKernelSize ?? 0 }
     var convolutionGroupSize: Int { draft.convolutionGroupSize ?? 0 }
@@ -140,11 +164,11 @@ public struct DFlashConfiguration: Decodable, Sendable {
 
     func validate() throws {
         let supportedArchitectures = architectures.filter {
-            $0 == "DFlashDraftModel" || $0 == "DFlash2DraftModel"
+            ["DFlashDraftModel", "DFlash2DraftModel", "DSpineDraftModel"].contains($0)
         }
         guard supportedArchitectures.count == 1 else {
             throw DFlashError.invalidDraftConfiguration(
-                "architectures 必須且只能包含 DFlashDraftModel 或 DFlash2DraftModel。")
+                "無法辨識草稿架構或同時指定多種草稿架構。")
         }
         guard modelType == "qwen3" || modelType == "qwen3_5" else {
             throw DFlashError.invalidDraftConfiguration(
@@ -192,6 +216,16 @@ public struct DFlashConfiguration: Decodable, Sendable {
               effectiveOutputMultiplier.isFinite else {
             throw DFlashError.invalidDraftConfiguration("正規化、RoPE 或縮放設定無效。")
         }
+        if variant == .dspine {
+            guard let bridge = draft.bridge, let refine = draft.refinement,
+                  bridge.code_size > 0, bridge.rank > 0, bridge.eps > 0,
+                  refine.kind == "exact_sender", refine.version == 1,
+                  (1...vocabularySize).contains(refine.head_topk),
+                  draft.causal == true, draft.writeMode == "independent", draft.terminal == false,
+                  draft.featureLayers == Array(1...hiddenLayers) else {
+                throw DFlashError.invalidDraftConfiguration("不支援這組 DSpine 跨層傳遞與候選評分設定。")
+            }
+        }
         if variant == .dflash2 {
             guard convolutionKernelSize >= 2,
                   convolutionGroupSize > 0,
@@ -222,6 +256,9 @@ final class DFlashAttention: Module {
     @ModuleInfo(key: "q_proj") var queryProjection: Linear
     @ModuleInfo(key: "k_proj") var keyProjection: Linear
     @ModuleInfo(key: "v_proj") var valueProjection: Linear
+    @ModuleInfo(key: "k_proj_ctx") var contextKey: Linear?
+    @ModuleInfo(key: "v_proj_ctx") var contextValue: Linear?
+    @ModuleInfo(key: "k_norm_ctx") var contextKeyNorm: RMSNorm?
     @ModuleInfo(key: "o_proj") var outputProjection: Linear
     @ModuleInfo(key: "q_norm") var queryNorm: RMSNorm
     @ModuleInfo(key: "k_norm") var keyNorm: RMSNorm
@@ -230,7 +267,7 @@ final class DFlashAttention: Module {
         self.config = config
         isSliding = config.layerTypes[layerIndex] == "sliding_attention"
         slidingWindow = isSliding ? config.slidingWindow : nil
-        isCausal = config.isCausal ?? isSliding
+        isCausal = config.draft.causal ?? config.isCausal ?? isSliding
         scale = pow(Float(config.headDim), -0.5)
         rope = initializeRope(
             dims: config.headDim,
@@ -239,6 +276,11 @@ final class DFlashAttention: Module {
             scalingConfig: config.ropeScaling,
             maxPositionEmbeddings: config.maximumPositions
         )
+        if config.variant == .dspark {
+            _contextKey.wrappedValue = Linear(config.hiddenSize, config.kvHeads * config.headDim, bias: false)
+            _contextValue.wrappedValue = Linear(config.hiddenSize, config.kvHeads * config.headDim, bias: false)
+            _contextKeyNorm.wrappedValue = RMSNorm(dimensions: config.headDim, eps: config.rmsNormEps)
+        }
         _queryProjection.wrappedValue = Linear(
             config.hiddenSize, config.attentionHeads * config.headDim, bias: false)
         _keyProjection.wrappedValue = Linear(
@@ -272,15 +314,15 @@ final class DFlashAttention: Module {
         let contextOffset = cache.offset
 
         var queries = queryProjection(block)
-        var contextKeys = keyProjection(context)
-        var contextValues = valueProjection(context)
+        var contextKeys = (contextKey ?? keyProjection)(context)
+        var contextValues = (contextValue ?? valueProjection)(context)
         var proposalKeys = keyProjection(block)
         var proposalValues = valueProjection(block)
 
         queries = queryNorm(
             queries.reshaped(batch, blockLength, config.attentionHeads, -1)
         ).transposed(0, 2, 1, 3)
-        contextKeys = keyNorm(
+        contextKeys = (contextKeyNorm ?? keyNorm)(
             contextKeys.reshaped(batch, contextLength, config.kvHeads, -1)
         ).transposed(0, 2, 1, 3)
         contextValues = contextValues
@@ -300,8 +342,12 @@ final class DFlashAttention: Module {
         proposalKeys = applyRotaryPosition(
             rope, to: proposalKeys, offset: .scalar(contextOffset + contextLength))
 
-        let (cachedKeys, cachedValues) = cache.update(
-            keys: contextKeys, values: contextValues)
+        var (cachedKeys, cachedValues) = cache.update(keys: contextKeys, values: contextValues)
+        // 單列寫入會留下環狀實體布局。視窗遮罩使用時間順序。
+        if let ring = cache as? RotatingKVCache, let index = ring.ringWriteIndex {
+            cachedKeys = roll(cachedKeys, shift: -index, axis: 2)
+            cachedValues = roll(cachedValues, shift: -index, axis: 2)
+        }
         let keys = concatenated([cachedKeys, proposalKeys], axis: 2)
         let values = concatenated([cachedValues, proposalValues], axis: 2)
 
@@ -427,12 +473,16 @@ final class DFlashDecoderLayer: Module {
     @ModuleInfo(key: "mlp") var mlp: Qwen3MLP
     @ModuleInfo(key: "input_layernorm") var inputNorm: RMSNorm
     @ModuleInfo(key: "post_attention_layernorm") var postAttentionNorm: RMSNorm
+    @ModuleInfo(key: "dflare_norm") var featureNorm: RMSNorm?
     @ModuleInfo(key: "attention_conv") var attentionConvolution:
         DFlashGroupedDynamicCausalConvolution?
     @ModuleInfo(key: "mlp_conv") var mlpConvolution:
         DFlashGroupedDynamicCausalConvolution?
 
     init(_ config: DFlashConfiguration, layerIndex: Int) {
+        if config.variant == .dspark {
+            _featureNorm.wrappedValue = RMSNorm(dimensions: config.hiddenSize, eps: config.rmsNormEps)
+        }
         _attention.wrappedValue = DFlashAttention(config, layerIndex: layerIndex)
         _mlp.wrappedValue = Qwen3MLP(
             dimensions: config.hiddenSize,
@@ -475,7 +525,7 @@ final class DFlashDecoderLayer: Module {
                 dynamic: mlpKernel
             )
         }
-        let attended = input + attention(inputNorm(input), context: context, cache: cache)
+        let attended = input + attention(inputNorm(input), context: featureNorm?(context) ?? context, cache: cache)
         return attended + mlp(postAttentionNorm(attended))
     }
 }
@@ -570,7 +620,7 @@ final class DFlashCandidateSelector: Module {
     }
 }
 
-public final class Qwen3DFlashDraftModel: Module, DFlashDrafterModel, @unchecked Sendable {
+public final class Qwen3DFlashDraftModel: Module, DFlashDrafterModel, ModelCheckpointPreparing, @unchecked Sendable {
     public let configuration: DFlashConfiguration
     public let dflashDescriptor: DFlashDrafterDescriptor
 
@@ -578,6 +628,7 @@ public final class Qwen3DFlashDraftModel: Module, DFlashDrafterModel, @unchecked
     @ModuleInfo(key: "hidden_norm") var contextNorm: RMSNorm
     @ModuleInfo(key: "layers") var layers: [DFlashDecoderLayer]
     @ModuleInfo(key: "norm") var finalNorm: RMSNorm
+    @ModuleInfo(key: "selected_prefix_bridge") var spine: DSpineBridge?
     @ModuleInfo(key: "candidate_selector") var candidateSelector: DFlashCandidateSelector?
 
     public init(_ configuration: DFlashConfiguration) throws {
@@ -607,6 +658,9 @@ public final class Qwen3DFlashDraftModel: Module, DFlashDrafterModel, @unchecked
             dimensions: configuration.hiddenSize,
             eps: configuration.rmsNormEps
         )
+        if configuration.variant == .dspine, let bridge = configuration.draft.bridge {
+            _spine.wrappedValue = DSpineBridge(configuration, bridge)
+        }
         if configuration.variant == .dflash2 {
             _candidateSelector.wrappedValue = DFlashCandidateSelector(configuration)
         } else {
@@ -689,9 +743,25 @@ public final class Qwen3DFlashDraftModel: Module, DFlashDrafterModel, @unchecked
 
         var hidden = target.dflashEmbed(block)
             * configuration.effectiveInputEmbeddingScale
-        let context = contextNorm(contextProjection(targetHiddenStates))
+        let targetFeatures: MLXArray
+        if spine != nil {
+            hidden = hidden.asType(finalNorm.weight.dtype)
+            targetFeatures = targetHiddenStates.asType(finalNorm.weight.dtype)
+        } else {
+            targetFeatures = targetHiddenStates
+        }
+        let context = contextNorm(contextProjection(targetFeatures))
         for (index, layer) in layers.enumerated() {
             hidden = layer(hidden, context: context, cache: cache[index])
+            if let spine {
+                let step = spine.write(hidden, layer: index, anchor: anchor)
+                hidden = step.hidden
+                if index == layers.count - 1 {
+                    return spine.refine(step, anchor: anchor, norm: finalNorm, target: target,
+                        topK: configuration.draft.refinement!.head_topk,
+                        sampling: sampling, randomState: randomState)
+                }
+            }
         }
         hidden = finalNorm(hidden)[0..., 1..., 0...]
 
@@ -725,6 +795,26 @@ public final class Qwen3DFlashDraftModel: Module, DFlashDrafterModel, @unchecked
         )
     }
 
+    public func checkpointPath(for modulePath: String) -> String { modulePath }
+
+    public func prepareCheckpoint(_ weights: [String: MLXArray]) throws -> [String: MLXArray] {
+        guard configuration.variant == .dspine, let bridge = configuration.draft.bridge else { return weights }
+        var weights = weights
+        for key in ["draft_block_causal_version", "last_write_refine_version",
+                    "selected_prefix_bridge.independent_write_version", "selected_prefix_bridge.terminal_disabled_version"] {
+            guard let marker = weights.removeValue(forKey: key), marker.size == 1, marker.item(Int.self) == 1 else {
+                throw DFlashError.invalidDraftConfiguration("DSpine 格式標記不相容：\(key)")
+            }
+        }
+        guard let terminal = weights.removeValue(forKey: "selected_prefix_bridge.out.weight"),
+              terminal.shape == [bridge.code_size, bridge.rank], !(terminal .!= 0).any().item(Bool.self) else {
+            throw DFlashError.invalidDraftConfiguration("此 DSpine 草稿需要額外的終端投影。")
+        }
+        // 將 bias 保持為獨立參數，與發送端相加時使用 FP32，投影仍走模組的載入策略。
+        weights["selected_prefix_bridge.receiver_bias"] = weights.removeValue(forKey: "selected_prefix_bridge.gate.bias")
+        return weights
+    }
+
     public func sanitize(weights: [String: MLXArray]) -> [String: MLXArray] {
         guard configuration.variant == .dflash2 else { return weights }
         var weights = weights
@@ -745,6 +835,9 @@ public enum DFlashModelFactory {
         let configurationURL = directory.appending(component: "config.json")
         let data = try Data(contentsOf: configurationURL)
         let decoder = JSONDecoder.json5()
+        if try decoder.decode(DraftFamily.self, from: data).model_type == "inkling2_loop" {
+            return try InklingDSpark.load(directory: directory, data: data)
+        }
         let configuration = try decoder.decode(DFlashConfiguration.self, from: data)
         let baseConfiguration = try decoder.decode(BaseConfiguration.self, from: data)
         let model = try Qwen3DFlashDraftModel(configuration)
@@ -756,3 +849,5 @@ public enum DFlashModelFactory {
         return model
     }
 }
+
+private struct DraftFamily: Decodable { let model_type: String? }
