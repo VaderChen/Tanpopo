@@ -4,7 +4,7 @@
 
 [최신 릴리스 · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
-**Apple Silicon용 Swift MLX에 실험적인 추측 디코딩을 추가했습니다.** Inkling-2-Mini에는 공식 DSpark 초안을, Qwen3-8B와 Qwen3.8-27B에는 각 모델에 맞는 Tencent DSpine 초안을 지정하세요. build 1004의 Radeon 8060S용 Vulkan 엔진과 Inkling 계층 간 초안 차이 파일도 함께 제공합니다. [MLX 설정](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 측정 결과](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
+**Apple Silicon용 Swift MLX에 실험적인 추측 디코딩을 추가했습니다.** Inkling-2-Mini에는 공식 DSpark 초안을, Qwen3-8B와 Qwen3.8-27B에는 각 모델에 맞는 Tencent DSpine 초안을 지정하세요. Radeon 8060S용 Vulkan 엔진과 Inkling 계층 간 초안 차이 파일도 함께 제공합니다. [MLX 설정](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 측정 결과](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 
 모델 다운로드 화면의 자주 사용하는 모델 목록에서 30B급 **Inkling-2-Mini**를 선택할 수 있습니다. llama-server에서는 **UD-Q4_K_XL** 또는 **UD-Q8_K_XL**을, Apple Silicon에서는 **4-bit MLX** 또는 **8-bit MLX**를 선택하세요. 두 MLX 모델 모두 M4 Pro에서 텍스트 생성, 이미지 인식, 스트리밍을 확인했습니다. [설치 및 검증 가이드(번체 중국어)](docs/INKLING2-MINI.md)
 

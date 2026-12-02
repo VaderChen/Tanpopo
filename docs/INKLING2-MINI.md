@@ -74,7 +74,7 @@ Local_AMD1 的 1M 單槽設定使用 `--cache-ram 4096`，切換對話時可將�
 
 ### Local_AMD1 的自適應 DSpark
 
-Ryzen AI Max+ 395／Radeon 8060S 的使用者可從本版 Release 下載獨立的 Linux x64 Vulkan 引擎。發行附件名稱結尾為 `-inkling-vulkan-gfx1151.tar.gz`，內含執行檔、SHA-256、授權與重建補丁。本版另外提供由原版 Q8_0 重建跨層草稿的差異檔。[操作說明](https://github.com/VaderChen/Tanpopo/blob/v1.26.1202-build-1004/scripts/inkling-runtime/README.md) · [前一版公開執行檔驗證](validation/inkling-gfx1151-release-2026-12-02.json)
+Ryzen AI Max+ 395／Radeon 8060S 的使用者可從本版 Release 下載獨立的 Linux x64 Vulkan 引擎。發行附件名稱結尾為 `-inkling-vulkan-gfx1151.tar.gz`，內含執行檔、SHA-256、授權與重建補丁。本版另外提供由原版 Q8_0 重建跨層草稿的差異檔。[操作說明](../scripts/inkling-runtime/README.md) · [前一版公開執行檔驗證](validation/inkling-gfx1151-release-2026-12-02.json)
 
 以下測量使用 Local_AMD1 的 **Inkling-2-Mini（AMD Vulkan，1M，自適應 DSpark）** 啟動設定。站台目前使用本頁後段的 Inkling 跨層草稿。原版 DSpark 與 Qwen3.8-27B 的 DSpine 啟動設定均可選用。[DSpine 實測](DSPINE.md)
 

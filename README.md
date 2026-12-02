@@ -4,7 +4,7 @@
 
 [Latest release · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
-**Apple Silicon gains experimental speculative decoding in Swift MLX.** Pair Inkling-2-Mini with its DSpark draft, or Qwen3-8B and Qwen3.8-27B with their respective Tencent DSpine drafts. The release also includes the Radeon 8060S Vulkan engine and Inkling cross-layer draft delta from build 1004. [MLX setup](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux measurements](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
+**Apple Silicon gains experimental speculative decoding in Swift MLX.** Pair Inkling-2-Mini with its DSpark draft, or Qwen3-8B and Qwen3.8-27B with their respective Tencent DSpine drafts. The release also includes the Radeon 8060S Vulkan engine and Inkling cross-layer draft delta. [MLX setup](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux measurements](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 
 Open **Model downloads → Popular models → 30B class** and select Inkling-2-Mini. Choose **UD-Q4_K_XL** or **UD-Q8_K_XL** for llama-server. On Apple Silicon, choose **4-bit MLX** or **8-bit MLX** for native text and image inference. Both MLX checkpoints passed text, image and streaming smoke tests on an M4 Pro. [Inkling setup and validation](docs/INKLING2-MINI.md)
 

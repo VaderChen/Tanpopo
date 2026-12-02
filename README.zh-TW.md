@@ -4,7 +4,7 @@
 
 [最新發行 · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
 
-**Apple Silicon 新增 Swift MLX 實驗性推測解碼。** Inkling-2-Mini 可搭配原廠 DSpark 草稿，Qwen3-8B 與 Qwen3.8-27B 則各自搭配騰訊對應的 DSpine 草稿。新版一併提供 build 1004 的 Radeon 8060S Vulkan 引擎與 Inkling 跨層草稿差異檔。[MLX 啟用方式](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 實測](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
+**Apple Silicon 新增 Swift MLX 實驗性推測解碼。** Inkling-2-Mini 可搭配原廠 DSpark 草稿，Qwen3-8B 與 Qwen3.8-27B 則各自搭配騰訊對應的 DSpine 草稿。本版一併提供 Radeon 8060S Vulkan 引擎與 Inkling 跨層草稿差異檔。[MLX 啟用方式](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 實測](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 
 在「模型下載 → 常用模型 → 30B 級」選取 **Inkling-2-Mini**。使用 llama-server 時可選 **UD-Q4_K_XL** 或 **UD-Q8_K_XL**。Apple Silicon 可選 **4-bit MLX** 或 **8-bit MLX** 進行原生文字與圖片推論。兩種 MLX 權重均已在 M4 Pro 通過文字、圖片及串流測試。[安裝與驗證](docs/INKLING2-MINI.md)
 
