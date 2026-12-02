@@ -95,6 +95,39 @@ TANPOPO_DSPARK_ADAPTIVE=1 "$server" --model "$MODEL" --model-draft "$DRAFT" \
 - 啟動時查看 `DSpark adaptive on`，升降時查看 `DSpark adaptive depth`。請求結束時另列各深度的有效輪數與實收 token 數。
 - 做 A/B 時，以同一套執行檔及模型關閉環境開關，分別固定 `--spec-draft-n-max 2` 與 `3` 作為對照。固定提示、採樣參數、輸出上限和快取條件，記錄一般文字及程式碼的逐 token 輸出與實測生成速率。`temperature=0` 可用於檢查固定案例的 token 一致性。
 
+## 重建 Inkling 跨層草稿實驗
+
+沿用上方已套用 `dspark-depth.patch` 的原始碼與 Vulkan 工具鏈，在建置引擎前再套用一次 `dspark-spine.patch`。未含 `dflash.spine.rank` 的原版 DSpark 仍可用同一支執行檔載入。實驗草稿以 `dflash.spine.source_offset` 選擇讀自身或前一位置，載入時會檢查每處的正規化與投影張量形狀。站台啟動器另外固定主模型路徑並校驗草稿檔摘要。[原生修補](dspark-spine.patch) · [站台實測](../../../docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
+
+```bash
+patch --fuzz=0 --batch -d "$src" -p1 < "$patches/dspark-spine.patch"
+HF_UI_VERSION=b12649 cmake --build "$work/build" --target llama-server --parallel 4
+
+study=$patches/research-spine
+cmake -S "$study" -B "$work/teacher" -DLLAMA_SOURCE_DIR="$src" \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_VULKAN=ON \
+  -DVulkan_GLSLC_EXECUTABLE="${GLSLC:-$(command -v glslc)}" \
+  -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_SERVER=OFF
+cmake --build "$work/teacher" --target inkling-teacher --parallel 4
+"$work/teacher/inkling-teacher" "$MODEL" "$study/pilot-prompts.txt" "$work/traces" 64
+```
+
+`MODEL` 與 `DRAFT` 應分別指向驗證紀錄所列的 Q4 主模型及原版 Q8_0 草稿。教師工具為每個提示存入 token、四處主模型特徵及 top-32 logits。下列離線訓練使用 Python 3.11 以上與 CPU 版 PyTorch；Tanpopo 服務直接載入訓練輸出的 GGUF。資料與權重輸出均使用全新目錄。
+
+```bash
+python3 -m venv "$work/env"
+"$work/env/bin/pip" install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+"$work/env/bin/pip" install gguf==0.19.0 numpy
+"$work/env/bin/python" "$study/train.py" "$MODEL" "$DRAFT" "$work/traces" "$work/weights"
+```
+
+以相同的 `draft-dspark` 啟動參數輪流選用原草稿、`self.gguf` 和 `adjacent.gguf`。下列量測工具透過本機 8080 呼叫已啟動的實例。固定深度對照停用 `TANPOPO_DSPARK_ADAPTIVE` 並設 `--spec-draft-n-max 3`。正式設定對照使用自適應深度 2 至 7。兩者皆設 `--spec-draft-p-min 0`。開啟 `--verbosity 4` 可從 `acc per pos` 讀出每個位置獲接受的輪數占比。
+
+```bash
+python3 "$study/bench.py"
+python3 "$study/bench.py" --check-cache
+```
+
 ## 草稿特徵與 GPU 傳輸
 
 `dspark-graph.patch` 讓融合式 Inkling 草稿的三層注意力與循環輸入共用一次特徵排列，並將同一輸出矩陣的兩個投影放入同一次矩陣乘法。兩個投影各自使用 FP32 累加，再依原順序相加。

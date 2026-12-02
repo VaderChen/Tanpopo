@@ -62,6 +62,7 @@ expect_fail "$entry" "$marker" -m "$models/$proposed"
 expect_fail "$entry" "$marker" -m "$models/$target" --spec_type draft-mtp
 expect_fail "$entry" "$marker" -m "$models/$target" --spec_draft_model fake
 "$entry" "$marker" "${args[@]}" --spec-type draft-dspark --spec-draft-n-max 2 | cmp - "$fixture/result"
+"$entry" "$marker" "${args[@]}" --spec-type draft-dspark --spec-draft-n-max -1 | cmp - "$fixture/result"
 expect_fail env LLAMA_ARG_HF_REPO=alternative "$entry" "$marker" "${args[@]}"
 expect_fail "$entry" "$marker" --port 8080
 # 一般呼叫及兩個原有標記的參數均逐字保留。
@@ -78,9 +79,48 @@ cp "$conf" "$fixture/good"; printf 'env=UNKNOWN_ACTIVE=1\n' >> "$conf"; expect_f
 [[ $(sha256sum "$entry") == "$sum" ]]; cp "$fixture/good" "$conf"
 printf bad > "$models/$proposed"; expect_fail "$restore" "$app"; expect_fail "$entry" "$marker" "${args[@]}"
 printf 'draft\n' > "$models/$proposed"; "$restore" "$app"
+# 通用 Vulkan 設定沿用相同路由，並以設定選擇草稿演算法。
+shared=--tanpopo-vulkan-fixture
+shared_conf="$base/profiles/${shared#--}.conf"
+cp "$conf" "$shared_conf"
+printf 'spec_type=draft-dspine\n' >> "$shared_conf"
+"$restore" "$app"
+"$entry" "$shared" -m "$models/$target" > "$fixture/dspine-args"
+grep -Fx -- 'arg 12 <draft-dspine>' "$fixture/dspine-args" >/dev/null
+expect_fail "$entry" "$shared" -m "$models/$target" --spec-type draft-dspark
+"$entry" "$shared" -m "$models/$target" --spec-draft-p-min 0.2 | cmp - <(
+    RADV_PERFTEST=other,nogttspill TANPOPO_DSPARK_ADAPTIVE=1 "$fixture/elf" -md "$models/$proposed" \
+        --spec-type draft-dspine --spec-draft-n-max 3 -m "$models/$target" --spec-draft-p-min 0.2)
+cp "$shared_conf" "$fixture/dspine-default"
+for threshold in 0 0.35 1; do
+    cp "$fixture/dspine-default" "$shared_conf"
+    printf 'draft_p_min=%s\n' "$threshold" >> "$shared_conf"
+    expected=( -md "$models/$proposed" --spec-type draft-dspine --spec-draft-n-max 3 )
+    "$entry" "$shared" -m "$models/$target" | cmp - <(
+        RADV_PERFTEST=other,nogttspill TANPOPO_DSPARK_ADAPTIVE=1 "$fixture/elf" "${expected[@]}" --spec-draft-p-min "$threshold" -m "$models/$target")
+    "$entry" "$shared" -m "$models/$target" --draft-p-min 0.9 | cmp - <(
+        RADV_PERFTEST=other,nogttspill TANPOPO_DSPARK_ADAPTIVE=1 "$fixture/elf" "${expected[@]}" -m "$models/$target" --draft-p-min "$threshold")
+done
+expect_fail "$entry" "$shared" -m "$models/$target" --spec-draft-p-min
+expect_fail "$entry" "$shared" -m "$models/$target" --spec-draft-p-min --alias example
+expect_fail "$entry" "$shared" -m "$models/$target" --draft-p-min 0 --spec-draft-p-min 1
+for invalid in -0.1 1.01 nan; do
+    cp "$fixture/dspine-default" "$shared_conf"
+    printf 'draft_p_min=%s\n' "$invalid" >> "$shared_conf"
+    expect_fail "$entry" "$shared" -m "$models/$target"
+done
+cp "$fixture/dspine-default" "$shared_conf"
+sed -i 's/^spec_type=.*/spec_type=unknown/' "$shared_conf"
+expect_fail "$restore" "$app"
+printf 'engine=%s\nengine_sha256=%s\nmodel=%s\nspec_type=draft-dspine\n' "$normal" "$engine_hash" "$target" > "$shared_conf"
+expect_fail "$restore" "$app"
+rm -- "$shared_conf"
 # 一般模式不帶草稿，拒絕混入 DSpark。移除設定後重複還原可恢復原本雙後端。
 printf 'engine=%s\nmodel=%s\nenv=GGML_VK_ENABLE_SITU=1\n' "$normal" "$target" > "$conf"
 printf 'engine_sha256=%s\n' "$engine_hash" >> "$conf"
+printf 'engine=%s\nengine_sha256=%s\nmodel=%s\ndraft_p_min=0\n' "$normal" "$engine_hash" "$target" > "$shared_conf"
+expect_fail "$restore" "$app"
+rm -- "$shared_conf"
 "$restore" "$app"; "$entry" "$marker" "${args[@]}" | cmp - <(GGML_VK_ENABLE_SITU=1 "$fixture/elf" "${args[@]}")
 expect_fail "$entry" "$marker" "${args[@]}" --spec-type draft-dspark
 mv "$conf" "$fixture/removed"; "$restore" "$app"; "$entry" "$marker" | cmp - <("$fixture/elf" "$marker")
@@ -92,4 +132,4 @@ cp -- "$bad" "$fixture/reviewed"; printf '# 自快照後新增的內容\n' >> "$
 expect_fail "$restore" --migrate-reviewed "$fixture/reviewed" "$fixture/elf" "$tmpapp"
 cp -- "$fixture/reviewed" "$bad"; "$restore" --migrate-reviewed "$fixture/reviewed" "$fixture/elf" "$tmpapp"
 "$bad" --ordinary | cmp - <("$fixture/elf" --ordinary)
-echo 'PASS：安裝更新、重入、v3 遷移、雙後端、草稿配對、模式與環境、失敗驗證、回復舊設定'
+echo 'PASS 安裝更新、重入、v3 遷移、雙後端、草稿配對、草稿信心門檻、模式與環境、失敗驗證、回復舊設定'

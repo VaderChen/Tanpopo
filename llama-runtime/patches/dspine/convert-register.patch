@@ -1,0 +1,21 @@
+--- a/conversion/__init__.py
++++ b/conversion/__init__.py
+@@ -66,6 +66,7 @@
+     "Xing4_0ForCausalLM": "xing",
+     "DFlashDraftModel": "qwen",
+     "DFlash2DraftModel": "qwen",
++    "DSpineDraftModel": "qwen",
+     "LiLiCorrDraftModel": "nemotron",
+     "Qwen3DSparkModel": "qwen",
+     "DSparkDraftModel": "qwen",
+--- a/conversion/qwen.py
++++ b/conversion/qwen.py
+@@ -863,7 +863,7 @@
+     model_arch = gguf.MODEL_ARCH.QWEN35MOE
+ 
+ 
+-@ModelBase.register("DFlashDraftModel", "DFlash2DraftModel")
++@ModelBase.register("DFlashDraftModel", "DFlash2DraftModel", "DSpineDraftModel")
+ @ModelBase.example("z-lab/Qwen3.5-9B-DFlash")
+ class DFlashModel(Qwen3Model):
+     model_arch = gguf.MODEL_ARCH.DFLASH

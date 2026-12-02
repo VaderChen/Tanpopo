@@ -2,9 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[最新發行 · Tanpopo 1.26.1202 build 0713](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-0713)
+[最新發行 · Tanpopo 1.26.1202 build 1004](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1004)
 
-在 Radeon 8060S 上，Inkling-2-Mini 搭配自適應 DSpark，TypeScript 改寫達 51.1 tokens/s，規律 JSON 達 51.7 tokens/s，繁中說明約 27 tokens/s。本版提供適用於此硬體的 Linux x64 Vulkan 引擎，可獨立下載。[實測與設定](docs/INKLING2-MINI.md)
+**Radeon 8060S 上的 Inkling 跨層解碼實驗。** 新訓練的投影讓 DSpark 草稿的每個候選位置讀取前一位置。每題各測兩輪，英文說明從原版的 27.92 變為 27.34 tokens/s，繁中說明約為 27 tokens/s。Release 提供 Linux Vulkan 引擎與原版 Q8_0 草稿的差異檔。Qwen3.8-27B 的 DSpine 設定另有原始碼重建流程。[Inkling 使用方式與實測](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞) · [Qwen DSpine](docs/DSPINE.md)
 
 在「模型下載 → 常用模型 → 30B 級」選取 **Inkling-2-Mini**。使用 llama-server 時可選 **UD-Q4_K_XL** 或 **UD-Q8_K_XL**。Apple Silicon 可選 **4-bit MLX** 或 **8-bit MLX** 進行原生文字與圖片推論。兩種 MLX 權重均已在 M4 Pro 通過文字、圖片及串流測試。[安裝與驗證](docs/INKLING2-MINI.md)
 

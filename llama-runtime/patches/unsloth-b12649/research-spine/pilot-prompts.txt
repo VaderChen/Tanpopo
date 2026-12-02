@@ -1,0 +1,20 @@
+用繁體中文解釋為什麼雲端硬碟同步需要衝突處理。回答：
+請用具體例子說明如何替書店規劃庫存。回答：
+用白話說明快取過期時間的選擇。回答：
+請比較輪詢與事件通知，各舉一個生活中的例子。回答：
+用繁體中文幫同事說明什麼是資料庫交易。回答：
+請草擬一封給專案團隊的延期通知，語氣簡明。回答：
+用繁體中文介紹單元測試與整合測試的用途。回答：
+描述雨天在城市騎腳踏車前的檢查步驟。回答：
+用繁體中文解釋如何安排分散式服務的健康檢查。回答：
+請用三句話摘要版本控制的核心概念。回答：
+描述使用者在新增記事後如何跨裝置讀取。回答：
+請向新同事解釋 HTTPS 憑證到期會發生什麼事情。回答：
+請說明一個常見的資料庫效能問題以及診斷方法。回答：
+請設計一個小型排班服務的資料模型。回答：
+Explain the tradeoffs of batched and streaming writes. Answer:
+Write a TypeScript function to group sensor measurements by hour.
+Generate a JSON array of four library books with id, title and year.
+Write a SQL query to count daily orders by region.
+Describe how an application can resume an interrupted download.
+用繁體中文撰寫一則關於社區圖書館延長開館時間的公告。

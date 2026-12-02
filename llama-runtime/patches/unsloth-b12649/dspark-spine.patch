@@ -1,0 +1,114 @@
+diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
+index 7831bf4..e98822c 100644
+--- a/src/llama-arch.cpp
++++ b/src/llama-arch.cpp
+@@ -967,6 +967,9 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
+     { LLM_TENSOR_DSPARK_FUSE,                            "dspark_fuse" },
+     { LLM_TENSOR_DSPARK_NORM,                            "dspark_norm" },
+     { LLM_TENSOR_DSPARK_HIDDEN_OUT,                      "dspark_hidden_out" },
++    { LLM_TENSOR_SPINE_NORM, "blk.%d.spine_norm" },
++    { LLM_TENSOR_SPINE_DOWN, "blk.%d.spine_down" },
++    { LLM_TENSOR_SPINE_UP, "blk.%d.spine_up" },
+     { LLM_TENSOR_DFLARE_NORM,                            "blk.%d.dflare_norm" },
+     { LLM_TENSOR_ENGRAM_KV,                              "blk.%d.engram_kv" },
+     { LLM_TENSOR_ENGRAM_GATE,                            "blk.%d.engram_gate" },
+@@ -1434,6 +1437,9 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
+     {LLM_TENSOR_DSPARK_FUSE,                {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
+     {LLM_TENSOR_DSPARK_NORM,                {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL}},
+     {LLM_TENSOR_DSPARK_HIDDEN_OUT,          {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_SPINE_NORM, {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
++    {LLM_TENSOR_SPINE_DOWN, {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_SPINE_UP, {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_DFLARE_NORM,                {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
+     {LLM_TENSOR_ENGRAM_KV,                  {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_ENGRAM_GATE,                {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
+diff --git a/src/llama-arch.h b/src/llama-arch.h
+index ec569dc..00eb580 100644
+--- a/src/llama-arch.h
++++ b/src/llama-arch.h
+@@ -971,6 +971,9 @@ enum llm_tensor {
+     LLM_TENSOR_DSPARK_FUSE,
+     LLM_TENSOR_DSPARK_NORM,
+     LLM_TENSOR_DSPARK_HIDDEN_OUT,
++    LLM_TENSOR_SPINE_NORM,
++    LLM_TENSOR_SPINE_DOWN,
++    LLM_TENSOR_SPINE_UP,
+     LLM_TENSOR_DFLARE_NORM,
+     LLM_TENSOR_ENGRAM_KV,
+     LLM_TENSOR_ENGRAM_GATE,
+diff --git a/src/llama-model.h b/src/llama-model.h
+index 4211303..d74bd2d 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -430,6 +430,9 @@ struct llama_layer {
+     struct ggml_tensor * dflash_wk_ctx          = nullptr;
+     struct ggml_tensor * dflash_wv_ctx          = nullptr;
+     struct ggml_tensor * dflash_attn_k_ctx_norm = nullptr;
++    ggml_tensor * spine_norm = nullptr;
++    ggml_tensor * spine_down = nullptr;
++    ggml_tensor * spine_up   = nullptr;
+     struct ggml_tensor * dflare_norm            = nullptr; // fused Inkling2 DSpark: norm of the per-layer feature mix
+ 
+     struct ggml_tensor * lilicorr_attn_norm       = nullptr;
+@@ -968,6 +971,7 @@ struct llama_model {
+     struct ggml_tensor * dspark_markov_w2_b      = nullptr;
+     struct ggml_tensor * dspark_markov_ctx_mix   = nullptr; // rnn markov head: f_rnn from target features
+     struct ggml_tensor * dspark_markov_ctx_norm  = nullptr;
++    uint32_t spine_offset = 1;
+     struct ggml_tensor * dspark_fuse         = nullptr;
+     struct ggml_tensor * dspark_norm         = nullptr;
+     struct ggml_tensor * dspark_hidden_out   = nullptr;
+diff --git a/src/models/dflash.cpp b/src/models/dflash.cpp
+index 2d39d5b..9bc0fa2 100644
+--- a/src/models/dflash.cpp
++++ b/src/models/dflash.cpp
+@@ -547,6 +547,24 @@ ggml_tensor * llama_model_dflash::graph_base::build_layers(ggml_tensor * inp_tok
+     for (int il = 0; il < n_layer; ++il) {
+         const auto & layer = model.layers[il];
+ 
++        if (layer.spine_up) {
++            const int64_t blocks = ubatch.n_seqs_unq;
++            GGML_ASSERT(blocks > 0 && n_tokens % blocks == 0);
++            const int64_t slots = n_tokens / blocks;
++            if (slots > 1) {
++                // Read a snapshot of each block; column zero is its committed anchor.
++                auto * x = ggml_reshape_3d(ctx0, inpL, n_embd, slots, blocks);
++                const auto rows = [&](int64_t start, int64_t count) {
++                    return ggml_view_3d(ctx0, x, n_embd, count, blocks, x->nb[1], x->nb[2], start*x->nb[1]);
++                };
++                auto * source = ggml_cont_2d(ctx0, rows(1 - model.spine_offset, slots - 1), n_embd, (slots - 1)*blocks);
++                auto * norm = ggml_mul(ctx0, ggml_rms_norm(ctx0, source, hparams.f_norm_rms_eps), layer.spine_norm);
++                auto * low = ggml_silu(ctx0, build_lora_mm(layer.spine_down, norm));
++                auto * delta = ggml_reshape_3d(ctx0, build_lora_mm(layer.spine_up, low), n_embd, slots - 1, blocks);
++                inpL = ggml_reshape_2d(ctx0, ggml_concat(ctx0, rows(0, 1), ggml_add(ctx0, rows(1, slots - 1), delta), 1), n_embd, n_tokens);
++            }
++        }
++
+         ggml_tensor * noise_norm = build_norm(inpL, layer.attn_norm, NULL, LLM_NORM_RMS, il);
+         cb(noise_norm, "noise_norm", il);
+ 
+diff --git a/src/models/dspark.cpp b/src/models/dspark.cpp
+index 9c62abe..4f0b62a 100644
+--- a/src/models/dspark.cpp
++++ b/src/models/dspark.cpp
+@@ -207,6 +207,20 @@ void llama_model_dflash::load_tensors_inkling2_head() {
+     dspark_joint_proj_b = create_tensor(tn(LLM_TENSOR_DSPARK_JOINT_PROJ, "bias"),   {3*rank}, 0);
+     dspark_hidden_out   = create_tensor(tn(LLM_TENSOR_DSPARK_HIDDEN_OUT, "weight"), {rank, n_embd}, 0);
+     dspark_hidden_out_b = create_tensor(tn(LLM_TENSOR_DSPARK_HIDDEN_OUT, "bias"),   {n_embd}, 0);
++    uint32_t spine_rank = 0;
++    if (ml->get_key("dflash.spine.rank", spine_rank, false)) {
++        ml->get_key("dflash.spine.source_offset", spine_offset);
++        if (spine_rank == 0 || spine_rank > n_embd || spine_offset > 1 || n_layer < 2) {
++            throw std::runtime_error("invalid DSpark spine adapter parameters");
++        }
++        for (int il = 1; il < n_layer; ++il) {
++            auto & layer = layers[il];
++            layer.spine_norm = create_tensor(tn(LLM_TENSOR_SPINE_NORM, "weight", il), {n_embd}, 0);
++            layer.spine_down = create_tensor(tn(LLM_TENSOR_SPINE_DOWN, "weight", il), {n_embd, spine_rank}, 0);
++            layer.spine_up   = create_tensor(tn(LLM_TENSOR_SPINE_UP, "weight", il), {spine_rank, n_embd}, 0);
++        }
++        LLAMA_LOG_INFO("%s: DSpark spine rank %u, source offset %u\n", __func__, spine_rank, spine_offset);
++    }
+     for (int il = 0; il < n_layer; ++il) {
+         auto & layer = layers[il];
+         layer.dflare_norm     = create_tensor(tn(LLM_TENSOR_DFLARE_NORM,     "weight", il), {n_embd}, 0);

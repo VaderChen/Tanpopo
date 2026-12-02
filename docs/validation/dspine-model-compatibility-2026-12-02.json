@@ -1,0 +1,506 @@
+{
+  "date": "2026-12-02",
+  "scope": "固定版本的檔頭、設定與轉檔格式查驗。本站現役 27B 的推論實測見另檔。其他模型本輪均未載入推論。",
+  "hub_search": {
+    "by_name": "https://huggingface.co/api/models?search=dspine&limit=1000",
+    "by_tag": "https://huggingface.co/api/models?filter=dspine&limit=1000",
+    "by_name_count": 25,
+    "by_tag_count": 26,
+    "unique_repo_count": 32,
+    "tencent_repos": [
+      "tencent/Qwen3-8B-DSpine-b16",
+      "tencent/Qwen3.8-27B-DSpine-b16"
+    ],
+    "matched_repositories": [
+      "0xSero/GLM-5.3-Flash-DSpine",
+      "Avifenesh/Qwen3.8-27B-DSpine-b16-FP8",
+      "Bobliu/Qwen3-8B-DSpine-tree48",
+      "Developers13/Ternary-Bonsai-2.5-27B-DSpine-NInfer-v3",
+      "JRamirez-UAB/Qwen3.8-27B-DSpine-vLLM-quants",
+      "Maxrio/Qwen3.8-27B-DSpine-b16-TF4bit-AgentMix",
+      "ProCreations/Qwen3.8-Flash-Next-DSpine-preview",
+      "SceneWorks/qwen3.8-27b-dspine-b16",
+      "TechnoBaptist/Qwen3-8B-DSpine-b16",
+      "WaveCut/Qwen3.8-27B-DSpine-b16-NInfer-v3",
+      "aj9o9/Qwen3.8-27B-DSpine-b16-GGUF",
+      "generalinference/Qwen3.8-27B-DSpine-b16-GGUF",
+      "haiping/Qwen3.8-27B-DSpine-b16-nvfp4",
+      "haiping/Qwen3.8-27B-velox",
+      "harshav/DaisyRose-27B-Basalt",
+      "jiapingW/Qwen3-8b-dspine-SpecForge",
+      "kaitchup/Qwen3.8-27B-chimachima-kaiPTQ",
+      "manateelazycat/Qwen38-27B-DSpine-AIPod",
+      "maurienne-ai/Olala-v1.0-mini-7A1B-Telegraphe",
+      "mengwuzhuanshou/ninfer-windows-dspine",
+      "netprojects/Qwen3.8-27B-DSpine-b16-MLX",
+      "qwegnai/Qwen3.8-27B-DSpine-b16-QWP_4",
+      "shanjiaz/Qwen3.5-4B-DSpine-b16-matched6-10k-20261005",
+      "shanjiaz/Qwen3.5-4B-DSpine-perfectblend-1ep-20261007-candidate",
+      "shanjiaz/Qwen3.8-27B-DSpine",
+      "shinmegamiboson/Qwen3.5-4B-LookAtMyQuant-1.2GB-drafter",
+      "sirfyyn/Kate-Qwen-27B-GGUF-SpedUp-Abliterated",
+      "tencent/Qwen3-8B-DSpine-b16",
+      "tencent/Qwen3.8-27B-DSpine-b16",
+      "wallawalla47/Qwen3.8-27B-NVIDIA-NVFP4-QAD-Infernix-Exact",
+      "yolochen/Qwen3-8B-DSpine-b16",
+      "zjwan461/Qwen3.8-27B-DSpine-int8-ninfer"
+    ]
+  },
+  "converter": {
+    "upstream_revision": "d5509d410c7aca0d83995349f0dfbd1b982dfa2d",
+    "source": "https://github.com/ggml-org/llama.cpp/blob/d5509d410c7aca0d83995349f0dfbd1b982dfa2d/conversion/qwen.py",
+    "local_patch": "llama-runtime/patches/dspine/convert-register.patch",
+    "configuration_method": "DFlashModel._dspine_head_topk"
+  },
+  "method": "從五份固定版本的 model.safetensors 各讀取首 64 KiB，解析真實檔頭、資料範圍與張量形狀。另對兩個官方草稿讀取四個版本值及整個終端投影，並對設定執行固定轉檔器的 DSpine 檢查函式。8B 主模型檢查 GGUF 檔頭，4B 主模型以站台完整檔案 SHA-256 與發布者核對。草稿的 published_sha256 來自發布者的 LFS 清單。",
+  "drafts": {
+    "official8": {
+      "repository": "tencent/Qwen3-8B-DSpine-b16",
+      "revision": "3b1e69d0354f9281fd6d9e3ca0cbf39c8185db63",
+      "published_weight_bytes": 2475535344,
+      "published_sha256": "76414e36946fc8bf4b7875c1b0152b3a360830c9c4286872348cdd912623fd0f",
+      "safetensors_header_sha256": "860c9cac517a8961ccf29051fb7a228b4ebbfef1e7d695a13cdf7e4aafbbe70c",
+      "source_tensor_count": 71,
+      "hidden_size": 4096,
+      "vocab_size": 151936,
+      "declared_target_layers": [
+        1,
+        9,
+        17,
+        25,
+        33
+      ],
+      "source_mask_token_id": 151669,
+      "block_size": 16,
+      "source_codebook": "selected_prefix_bridge.codebook",
+      "source_codebook_shape": [
+        151936,
+        1024
+      ],
+      "source_fc_shape": [
+        4096,
+        20480
+      ],
+      "matched_converter_dspine_metadata_branch": true,
+      "upstream_metadata_check_top_k": 16,
+      "version_and_terminal_checks": {
+        "version_values": {
+          "draft_block_causal_version": 1,
+          "last_write_refine_version": 1,
+          "selected_prefix_bridge.independent_write_version": 1,
+          "selected_prefix_bridge.terminal_disabled_version": 1
+        },
+        "terminal_weight_bytes": 1048576,
+        "terminal_nonzero": 0
+      }
+    },
+    "official27": {
+      "repository": "tencent/Qwen3.8-27B-DSpine-b16",
+      "revision": "260a6c23070ca873ff1a5f33b7119ac3f6a245ee",
+      "published_weight_bytes": 4051831880,
+      "published_sha256": "ac90f1df842ea66b23e4224f3e86624add547526f689ffe9e9c6b7a5937116b1",
+      "safetensors_header_sha256": "7bcaac72c21d4e62475b418b6e0f341c9ef89716bac75bb86b3c378e5406cbf8",
+      "source_tensor_count": 71,
+      "hidden_size": 5120,
+      "vocab_size": 248320,
+      "declared_target_layers": [
+        1,
+        16,
+        31,
+        46,
+        61
+      ],
+      "source_mask_token_id": 248070,
+      "block_size": 16,
+      "source_codebook": "selected_prefix_bridge.codebook",
+      "source_codebook_shape": [
+        248320,
+        1024
+      ],
+      "source_fc_shape": [
+        5120,
+        25600
+      ],
+      "matched_converter_dspine_metadata_branch": true,
+      "upstream_metadata_check_top_k": 16,
+      "version_and_terminal_checks": {
+        "version_values": {
+          "draft_block_causal_version": 1,
+          "last_write_refine_version": 1,
+          "selected_prefix_bridge.independent_write_version": 1,
+          "selected_prefix_bridge.terminal_disabled_version": 1
+        },
+        "terminal_weight_bytes": 1048576,
+        "terminal_nonzero": 0
+      }
+    },
+    "community4": {
+      "repository": "shanjiaz/Qwen3.5-4B-DSpine-b16-matched6-10k-20261005",
+      "revision": "1c6b41da8fe118c03da35bf8893357649707dfe4",
+      "published_weight_bytes": 1586570752,
+      "published_sha256": "fa0817699bed91699e413003bcbee99c077fea47f31e7d3aaf302e8b4c6b7092",
+      "safetensors_header_sha256": "97d91454e0ef21c4890b4fbba0d5c47e59312d4e9fcc7c32a00f91d24890f053",
+      "source_tensor_count": 73,
+      "hidden_size": 2560,
+      "vocab_size": 248320,
+      "declared_target_layers": [
+        19,
+        23,
+        27,
+        29,
+        31
+      ],
+      "source_mask_token_id": 248077,
+      "block_size": 16,
+      "source_codebook": "transfer_codebook",
+      "source_codebook_shape": [
+        248320,
+        1024
+      ],
+      "source_fc_shape": [
+        2560,
+        12800
+      ],
+      "matched_converter_dspine_metadata_branch": false,
+      "source_bridge_keys": [
+        "injection.gate_bias",
+        "injection.message.weight",
+        "injection.predecessor_gate.weight",
+        "injection.readouts.0.weight",
+        "injection.receiver_gate.weight",
+        "injection.writes.0.weight"
+      ]
+    },
+    "preview": {
+      "repository": "ProCreations/Qwen3.8-Flash-Next-DSpine-preview",
+      "revision": "ec111d333c0646ede8a4eacdf0d39efb14912a6e",
+      "published_weight_bytes": 3257047192,
+      "published_sha256": "678d314c0bebfb17ecfe48fd7cdd110d5b820c2ad2441ef23b8ba69e960f0299",
+      "safetensors_header_sha256": "f295689d27336f9e79f4f42d24051e77f53a126a09a62a2d143b4546cb9428a2",
+      "source_tensor_count": 78,
+      "hidden_size": 2560,
+      "vocab_size": 248320,
+      "declared_target_layers": [
+        1,
+        12,
+        23,
+        34,
+        45
+      ],
+      "source_mask_token_id": null,
+      "block_size": 16,
+      "source_codebook": "selected_prefix_bridge.codebook",
+      "source_codebook_shape": [
+        248320,
+        1024
+      ],
+      "source_fc_shape": [
+        2560,
+        12800
+      ],
+      "matched_converter_dspine_metadata_branch": false,
+      "source_bridge_keys": [
+        "mask_embedding"
+      ]
+    },
+    "glm": {
+      "repository": "0xSero/GLM-5.3-Flash-DSpine",
+      "revision": "b72356162dab7b4f7105dc1a4ba2dd5a88fd2d3d",
+      "published_weight_bytes": 2480516233,
+      "published_sha256": "5f548d36be94a3f227dafcc5c49b3bd332c5742fe5ef91a728d9bb00b5b4563a",
+      "safetensors_header_sha256": "d5fa1cdc7f7a4c7a1d26dbafe1846aabda4dc601672543f50f330a4e932bc11e",
+      "source_tensor_count": 74,
+      "hidden_size": 4096,
+      "vocab_size": 154880,
+      "declared_target_layers": [
+        5,
+        14,
+        24,
+        33,
+        42
+      ],
+      "source_mask_token_id": 154856,
+      "block_size": 16,
+      "source_codebook": "transfer_codes",
+      "source_codebook_shape": [
+        154880,
+        1024
+      ],
+      "source_fc_shape": [
+        4096,
+        20480
+      ],
+      "matched_converter_dspine_metadata_branch": false,
+      "source_bridge_keys": [
+        "injection.bias",
+        "injection.message.weight",
+        "injection.predecessor_gate.weight",
+        "injection.readouts.0.weight",
+        "injection.receiver_gate.weight",
+        "injection.writes.0.weight"
+      ]
+    }
+  },
+  "candidate_qwen3_8b_q4_k_m": {
+    "repo": "unsloth/Qwen3-8B-GGUF",
+    "revision": "a6adef130ffb23ddaf1a62fec9dced968c9bc482",
+    "file": "Qwen3-8B-Q4_K_M.gguf",
+    "bytes": 5027784512,
+    "published_sha256": "120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4",
+    "examined_prefix_bytes": 16777216,
+    "gguf_metadata": {
+      "architecture": "qwen3",
+      "qwen3.block_count": 36,
+      "qwen3.context_length": 40960,
+      "qwen3.embedding_length": 4096,
+      "tokenizer_tokens": 151936,
+      "tokenizer.ggml.eos_token_id": 151645
+    },
+    "key_tensors": {
+      "output.weight": {
+        "ggml_dimensions": [
+          4096,
+          151936
+        ],
+        "ggml_type": 14
+      },
+      "token_embd.weight": {
+        "ggml_dimensions": [
+          4096,
+          151936
+        ],
+        "ggml_type": 12
+      }
+    }
+  },
+  "site_target_qwen35_4b": {
+    "repo": "unsloth/Qwen3.5-4B-GGUF",
+    "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+    "file": "Qwen3.5-4B-Q4_K_M.gguf",
+    "bytes": 2740937888,
+    "published_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+    "station_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+  },
+  "site_gguf_headers": [
+    {
+      "file": "Qwen3.5-4B-Q4_K_M.gguf",
+      "bytes": 2740937888,
+      "metadata": {
+        "architecture": "qwen35",
+        "qwen35.block_count": 32,
+        "qwen35.context_length": 262144,
+        "qwen35.embedding_length": 2560,
+        "tokenizer_tokens": 248320,
+        "tokenizer.ggml.eos_token_id": 248046
+      },
+      "key_tensors": {
+        "token_embd.weight": {
+          "ggml_dimensions": [
+            2560,
+            248320
+          ],
+          "ggml_type": 14
+        }
+      }
+    },
+    {
+      "file": "qwen35-4b-dflash-Q4_K_M.gguf",
+      "bytes": 381456064,
+      "metadata": {
+        "architecture": "dflash",
+        "dflash.block_count": 6,
+        "dflash.context_length": 262144,
+        "dflash.embedding_length": 2560,
+        "tokenizer_tokens": 248320,
+        "tokenizer.ggml.eos_token_id": 248046
+      },
+      "key_tensors": {
+        "fc.weight": {
+          "ggml_dimensions": [
+            20480,
+            2560
+          ],
+          "ggml_type": 12
+        }
+      }
+    },
+    {
+      "file": "Qwen3.5-9B-Q4_K_M.gguf",
+      "bytes": 5868826976,
+      "metadata": {
+        "architecture": "qwen35",
+        "qwen35.block_count": 33,
+        "qwen35.context_length": 262144,
+        "qwen35.embedding_length": 4096,
+        "qwen35.nextn_predict_layers": 1,
+        "tokenizer_tokens": 248320,
+        "tokenizer.ggml.eos_token_id": 248046
+      },
+      "key_tensors": {
+        "output.weight": {
+          "ggml_dimensions": [
+            4096,
+            248320
+          ],
+          "ggml_type": 14
+        },
+        "token_embd.weight": {
+          "ggml_dimensions": [
+            4096,
+            248320
+          ],
+          "ggml_type": 12
+        }
+      }
+    },
+    {
+      "file": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+      "bytes": 16464440224,
+      "metadata": {
+        "architecture": "qwen35",
+        "qwen35.block_count": 65,
+        "qwen35.context_length": 262144,
+        "qwen35.embedding_length": 5120,
+        "qwen35.nextn_predict_layers": 1,
+        "tokenizer_tokens": 248320,
+        "tokenizer.ggml.eos_token_id": 248046,
+        "tokenizer.ggml.bos_token_id": 248044
+      },
+      "key_tensors": {
+        "output.weight": {
+          "ggml_dimensions": [
+            5120,
+            248320
+          ],
+          "ggml_type": 14
+        },
+        "token_embd.weight": {
+          "ggml_dimensions": [
+            5120,
+            248320
+          ],
+          "ggml_type": 12
+        }
+      }
+    }
+  ],
+  "station": {
+    "name": "Local_AMD1",
+    "access": "唯讀查詢",
+    "port": 8080,
+    "health": "ok",
+    "served_model": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "context_tokens": 262144
+  },
+  "community_qwen35_4b_reference": {
+    "source_target_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+    "publisher_checkpoint": "epoch-5, step 3208",
+    "upstream_runtime": "實驗版 Speculators／vLLM",
+    "broad_requests": 924,
+    "expected_acceptance_length": 2.7031327917,
+    "eal_definition": "1 + 全部被接受的草稿 token 數 / 草稿輪數",
+    "site_inference_measured": false,
+    "source": "https://huggingface.co/shanjiaz/Qwen3.5-4B-DSpine-b16-matched6-10k-20261005/blob/1c6b41da8fe118c03da35bf8893357649707dfe4/README.md",
+    "reference_patch": "https://huggingface.co/shanjiaz/Qwen3.5-4B-DSpine-b16-matched6-10k-20261005/blob/1c6b41da8fe118c03da35bf8893357649707dfe4/provenance/evaluation/broad/vllm.patch"
+  },
+  "non_qwen_followup": {
+    "scope": "補查引用 DSpine 論文的模型與模型卡全文，以固定版本的主模型設定、草稿設定及權重檔頭核對。速度取自發布者。",
+    "site_inference_measured": false,
+    "paper_tag_search": "https://huggingface.co/api/models?filter=arxiv%3A2609.36173&limit=1000",
+    "model_card_search": "https://huggingface.co/api/search/full-text?q=DSpine&type=model&limit=100",
+    "header_method": "以 HTTP Range 讀取每個權重分片前 65,536 bytes，只對完整 safetensors JSON 檔頭的原始 bytes 計算 SHA-256。",
+    "examples": [
+      {
+        "target": "maurienne-ai/Olala-v1.0-mini-7A1B-Opinel-N8",
+        "target_revision": "184f9b2d4e4bd02cec585ad20b441b44d3e07b55",
+        "target_model_type": "olala",
+        "draft": "maurienne-ai/Olala-v1.0-mini-7A1B-Telegraphe",
+        "draft_revision": "25003c080aa6f0f520368aa68f8d203d5519e255",
+        "method": "DSpine",
+        "draft_model_type": "qwen3",
+        "source": "https://huggingface.co/maurienne-ai/Olala-v1.0-mini-7A1B-Telegraphe/blob/25003c080aa6f0f520368aa68f8d203d5519e255/README.md",
+        "headers": [
+          {
+            "file": "model-00001-of-00002.safetensors",
+            "tensor_count": 73,
+            "header_sha256": "230feb3d5c0996316f654ce38e5beeb304bb7dbcd8604b4b3655adac21d53085"
+          },
+          {
+            "file": "model-00002-of-00002.safetensors",
+            "tensor_count": 1,
+            "header_sha256": "1647cf8de86c33821a54bbf5fb6230338e33183f3bd54f029abedd3b8ca56440"
+          }
+        ],
+        "published_test": {
+          "hardware": "1 × RTX 5090",
+          "engine": "作者的 vLLM opinel 分支",
+          "workload": "約 1K 輸入、256 個輸出 token、單路、K = 3",
+          "greedy_tokens_per_s": {
+            "target": 481,
+            "with_draft": 728
+          },
+          "sampling_tokens_per_s": {
+            "target": 458,
+            "with_draft": 586
+          }
+        }
+      },
+      {
+        "target": "zai-org/GLM-5.3-Flash",
+        "target_revision": "46a050bec13002ad29ee795c16e61cf4fa3c4a9c",
+        "target_model_type": "glm5_next",
+        "draft": "0xSero/GLM-5.3-Flash-DSpine",
+        "draft_revision": "b72356162dab7b4f7105dc1a4ba2dd5a88fd2d3d",
+        "method": "DSpine",
+        "source": "https://huggingface.co/0xSero/GLM-5.3-Flash-DSpine/blob/b72356162dab7b4f7105dc1a4ba2dd5a88fd2d3d/README.md",
+        "headers": [
+          {
+            "file": "model.safetensors",
+            "tensor_count": 74,
+            "header_sha256": "d5fa1cdc7f7a4c7a1d26dbafe1846aabda4dc601672543f50f330a4e932bc11e"
+          }
+        ],
+        "published_test": {
+          "hardware": "2 × DGX Spark，TP = 2",
+          "workload": "公開的第二次訓練第 1600 步權重、單路、fnc7:0.4",
+          "prose_decode_tokens_per_s": {
+            "target": 34.1,
+            "with_dspine": 38.7,
+            "with_dflash2": 59.5
+          },
+          "structured_decode_tokens_per_s": {
+            "target": 33.8,
+            "with_dspine": 39.5,
+            "with_dflash2": 107.9
+          }
+        }
+      },
+      {
+        "target": "Aleph-Alpha/Kolibri-1",
+        "target_revision": "59859a13334b0de9ba328799db7ea49f5161f460",
+        "target_model_type": "kolibri1",
+        "draft": "josch15366/Kolibri-1-block-drafter",
+        "draft_revision": "4d6cf7bed67c3925cc19ca79c85db92044ec5640",
+        "method": "混合草稿，結合 DSpine 式跨層傳遞與 DSpark 式前序 token 預測頭",
+        "source": "https://huggingface.co/josch15366/Kolibri-1-block-drafter/blob/4d6cf7bed67c3925cc19ca79c85db92044ec5640/README.md",
+        "headers": [
+          {
+            "file": "model.safetensors",
+            "tensor_count": 65,
+            "header_sha256": "34b9a0cc102891509fefcf629267f94598524c9c0b5d9c3fdc4d5fabe4eb8bab"
+          }
+        ],
+        "candidate_vocab_size": 60614,
+        "published_test": {
+          "hardware": "1 × DGX Spark",
+          "engine": "TensorFold 分支 8ea05aa",
+          "workload": "單路、貪婪取樣、軟體開發任務、每題 256 個 token",
+          "decode_tokens_per_s": {
+            "copy_only": 46.6,
+            "copy_and_learned_block": 65
+          }
+        }
+      }
+    ]
+  }
+}

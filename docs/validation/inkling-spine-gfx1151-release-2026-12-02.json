@@ -1,0 +1,36 @@
+{
+  "release": "v1.26.1202-build-1004",
+  "platform": "Linux x86_64，AMD Ryzen AI Max+ 395 / Radeon 8060S（gfx1151）",
+  "source_archive_sha256": "26ff4fc470df2aa935a8e66b0584c0d32a843c0f6f6fad6860bc9cc6ca9ca857",
+  "public_engine_sha256": "03a2de6f606950f75bdcb60c3584203acd3cdb9464741e33d7453f48b33a4daa",
+  "public_engine_symbols": {
+    "glibc": "2.38",
+    "libstdc++": "GLIBCXX_3.4.32"
+  },
+  "upstream_ui_archive_sha256": "f98a8b5391e1f106e68d86d79ea6aba031c08b05435d7d2ca2cc7c61b03ab5da",
+  "weight_delta": {
+    "filename": "Tanpopo-1.26.1202-build-1004-inkling-dspark-adjacent.patch.zst",
+    "sha256": "2d36bd465ea4e6c99a88fe658ab77667454339ae4e585c4be973870ae3fd5be8",
+    "base_sha256": "2ec78510da837e8fc3be54a14757a0c5fbd2d8d9e85a0d92853fafdf674f3773",
+    "reconstructed_sha256": "39e4ce07b8bbc6a86d65e020f994f6a91cecf79e9d961986346af66341ac6f40",
+    "decoder": "zstd 1.5.5，--long=29"
+  },
+  "public_engine_smoke": {
+    "context": 8192,
+    "parallel": 1,
+    "target_gpu_layers": 4,
+    "draft_gpu_layers": 3,
+    "model": "Inkling-2-Mini-UD-Q4_K_XL.gguf",
+    "draft": "相鄰位置跨層 DSpark Q8_0",
+    "projector": "mmproj-BF16.gguf",
+    "text": "6 × 7 回答 42",
+    "vision": "256 × 256 純紅圖片回答 red",
+    "completion": {
+      "predicted_tokens": 64,
+      "draft_tokens": 50,
+      "accepted_tokens": 47
+    },
+    "production_health": "測試使用獨立的 loopback 服務，正式 8080 維持健康。"
+  },
+  "benchmark_record": "local-amd1-inkling-spine-2026-12-02.json"
+}

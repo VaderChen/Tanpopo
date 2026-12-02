@@ -1,0 +1,295 @@
+{
+  "date": "2026-12-02",
+  "site": "Local_AMD1",
+  "device": "AMD Ryzen AI Max+ 395 / Radeon 8060S (RADV GFX1151)",
+  "endpoint_port": 8080,
+  "target": "Qwen3.8-27B-UD-Q4_K_M.gguf",
+  "target_sha256": "322e194ff79741c7baa497c240f677f54b201b0efab44ca8e50f122b39123482",
+  "mmproj": "mmproj-BF16.gguf",
+  "mmproj_sha256": "83ee4f4f205fa514161778c41df1ea14144faa0f713510893b63c2395f5c2d53",
+  "draft_repo": "tencent/Qwen3.8-27B-DSpine-b16",
+  "draft_revision": "260a6c23070ca873ff1a5f33b7119ac3f6a245ee",
+  "source_safetensors_sha256": "ac90f1df842ea66b23e4224f3e86624add547526f689ffe9e9c6b7a5937116b1",
+  "draft_gguf_sha256": "8573902a76bac0a35ed82f9eae16a433762a3edd8eead4e8fde464f4bcbf141e",
+  "draft_type": "BF16",
+  "target_tokenizer_revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+  "tanpopo_source": "01f0c34e9ba4c26f9bbe75379afb8b8f513c2642",
+  "llama_cpp_pr": 31941,
+  "llama_cpp_revision": "d5509d410c7aca0d83995349f0dfbd1b982dfa2d",
+  "station_engine_sha256": "d32d082060c075afdb581ab6ae38e008e9f6af9ee1822c1813afd43b91c59a0a",
+  "configuration": {
+    "context": 262144,
+    "slots": 1,
+    "cache_ram_mib": 4096,
+    "batch": 2048,
+    "ubatch": 256,
+    "draft_block": 16,
+    "max_draft_tokens": 7,
+    "top_k_bridge": 16
+  },
+  "protocol": "同一個受管服務依序切換基準、DSpine；各自暖機 24 tokens，三種工作交錯重複三輪。使用 /completion、temperature 0、seed 73、忽略 EOS、每次固定輸出 96 tokens、cache_prompt=false。速度為該次回應 timings.predicted_per_second，各工作取三輪中位數。配對比較以輸出文字 UTF-8 SHA-256 判定。",
+  "prompts": {
+    "typescript": "Complete the following TypeScript function. Include its implementation with explicit types and then provide two example calls.\nexport function groupBy<T, K extends string>(rows: readonly T[], getKey: (row: T) => K): Record<K, T[]> {\n",
+    "json": "Continue this JSON array using the same fields and successive numeric identifiers for the next 16 entries. Return JSON only.\n[{\"id\":1,\"name\":\"item_1\",\"active\":true},{\"id\":2,\"name\":\"item_2\",\"active\":true},",
+    "chinese": "請用繁體中文向第一次組裝電腦的讀者，解釋 RAM 容量和記憶體頻寬如何分別影響大型語言模型的推論。使用三個不同的日常例子。\n第一個例子是"
+  },
+  "results": {
+    "typescript": {
+      "baseline_median_tokens_per_second": 12.82,
+      "dspine_median_tokens_per_second": 24.71,
+      "speedup": 1.93,
+      "tokens_proposed": 527,
+      "tokens_accepted": 208,
+      "matching_output_pairs": 3
+    },
+    "json": {
+      "baseline_median_tokens_per_second": 12.81,
+      "dspine_median_tokens_per_second": 45.69,
+      "speedup": 3.57,
+      "tokens_proposed": 276,
+      "tokens_accepted": 243,
+      "matching_output_pairs": 3
+    },
+    "chinese": {
+      "baseline_median_tokens_per_second": 12.82,
+      "dspine_median_tokens_per_second": 24.69,
+      "speedup": 1.93,
+      "tokens_proposed": 534,
+      "tokens_accepted": 207,
+      "matching_output_pairs": 2
+    }
+  },
+  "api_smoke": {
+    "math": {
+      "expected": "4",
+      "baseline": "4",
+      "dspine": "4"
+    },
+    "vision": {
+      "input": "112 × 112 純紅 PNG",
+      "dspine": "red"
+    },
+    "saved_profile": "Qwen3.8-27B（AMD Vulkan，DSpine，256K）",
+    "desired_running": true
+  },
+  "prefix_cache": [
+    {
+      "total_prompt": 2910,
+      "reused_prompt": 0,
+      "evaluated_prompt": 2910,
+      "prompt_ms": 9583.4,
+      "answer": "PLUM73"
+    },
+    {
+      "total_prompt": 2917,
+      "reused_prompt": 2650,
+      "evaluated_prompt": 267,
+      "prompt_ms": 1145.217,
+      "answer": "PLUM73"
+    }
+  ],
+  "runs": {
+    "baseline": [
+      {
+        "workload": "typescript",
+        "tokens": 96,
+        "decode_tps": 13.000582289238324,
+        "decode_ms": 7307.365,
+        "prompt_tokens": 52,
+        "prompt_ms": 384.133,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "a69a7051ef5516f53b00c8986eacd026c3ea604d3da02248efe4e7e9e37d1e09"
+      },
+      {
+        "workload": "json",
+        "tokens": 96,
+        "decode_tps": 12.837928050305218,
+        "decode_ms": 7399.948,
+        "prompt_tokens": 55,
+        "prompt_ms": 389.472,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "f1447d45675defcf00efb86f1e5fba2dd8277a5f5f1f04f28013954c506adcb9"
+      },
+      {
+        "workload": "chinese",
+        "tokens": 96,
+        "decode_tps": 12.803401877356078,
+        "decode_ms": 7419.903,
+        "prompt_tokens": 39,
+        "prompt_ms": 383.626,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "3823f80efb2dadb6187a0e4d7edaab020d7ba19bb5c211e83c74f23d9980b564"
+      },
+      {
+        "workload": "json",
+        "tokens": 96,
+        "decode_tps": 12.801942229820737,
+        "decode_ms": 7420.749,
+        "prompt_tokens": 55,
+        "prompt_ms": 406.061,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "f1447d45675defcf00efb86f1e5fba2dd8277a5f5f1f04f28013954c506adcb9"
+      },
+      {
+        "workload": "chinese",
+        "tokens": 96,
+        "decode_tps": 12.820952297150267,
+        "decode_ms": 7409.746,
+        "prompt_tokens": 39,
+        "prompt_ms": 381.936,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "0c57a3de2919720f4c7c346e6f37a2fe169c65e7483d3dc4bc4368fd04236a05"
+      },
+      {
+        "workload": "typescript",
+        "tokens": 96,
+        "decode_tps": 12.802882508351523,
+        "decode_ms": 7420.204,
+        "prompt_tokens": 52,
+        "prompt_ms": 409.018,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "a69a7051ef5516f53b00c8986eacd026c3ea604d3da02248efe4e7e9e37d1e09"
+      },
+      {
+        "workload": "chinese",
+        "tokens": 96,
+        "decode_tps": 12.827884093180668,
+        "decode_ms": 7405.742,
+        "prompt_tokens": 39,
+        "prompt_ms": 397.513,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "3823f80efb2dadb6187a0e4d7edaab020d7ba19bb5c211e83c74f23d9980b564"
+      },
+      {
+        "workload": "typescript",
+        "tokens": 96,
+        "decode_tps": 12.818661812666727,
+        "decode_ms": 7411.07,
+        "prompt_tokens": 52,
+        "prompt_ms": 407.994,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "a69a7051ef5516f53b00c8986eacd026c3ea604d3da02248efe4e7e9e37d1e09"
+      },
+      {
+        "workload": "json",
+        "tokens": 96,
+        "decode_tps": 12.811745160632988,
+        "decode_ms": 7415.071,
+        "prompt_tokens": 55,
+        "prompt_ms": 402.294,
+        "drafted": 0,
+        "accepted": 0,
+        "text_sha256": "f1447d45675defcf00efb86f1e5fba2dd8277a5f5f1f04f28013954c506adcb9"
+      }
+    ],
+    "dspine": [
+      {
+        "workload": "typescript",
+        "tokens": 96,
+        "decode_tps": 26.807154970751984,
+        "decode_ms": 3543.83,
+        "prompt_tokens": 52,
+        "prompt_ms": 409.967,
+        "drafted": 171,
+        "accepted": 70,
+        "text_sha256": "a69a7051ef5516f53b00c8986eacd026c3ea604d3da02248efe4e7e9e37d1e09"
+      },
+      {
+        "workload": "json",
+        "tokens": 96,
+        "decode_tps": 46.56310378866821,
+        "decode_ms": 2040.242,
+        "prompt_tokens": 55,
+        "prompt_ms": 412.962,
+        "drafted": 92,
+        "accepted": 81,
+        "text_sha256": "f1447d45675defcf00efb86f1e5fba2dd8277a5f5f1f04f28013954c506adcb9"
+      },
+      {
+        "workload": "chinese",
+        "tokens": 96,
+        "decode_tps": 24.736439744115856,
+        "decode_ms": 3840.488,
+        "prompt_tokens": 39,
+        "prompt_ms": 410.891,
+        "drafted": 178,
+        "accepted": 69,
+        "text_sha256": "3823f80efb2dadb6187a0e4d7edaab020d7ba19bb5c211e83c74f23d9980b564"
+      },
+      {
+        "workload": "json",
+        "tokens": 96,
+        "decode_tps": 45.692825889651346,
+        "decode_ms": 2079.101,
+        "prompt_tokens": 55,
+        "prompt_ms": 434.63,
+        "drafted": 92,
+        "accepted": 81,
+        "text_sha256": "f1447d45675defcf00efb86f1e5fba2dd8277a5f5f1f04f28013954c506adcb9"
+      },
+      {
+        "workload": "chinese",
+        "tokens": 96,
+        "decode_tps": 24.681639328503525,
+        "decode_ms": 3849.015,
+        "prompt_tokens": 39,
+        "prompt_ms": 414.402,
+        "drafted": 178,
+        "accepted": 69,
+        "text_sha256": "3823f80efb2dadb6187a0e4d7edaab020d7ba19bb5c211e83c74f23d9980b564"
+      },
+      {
+        "workload": "typescript",
+        "tokens": 96,
+        "decode_tps": 24.68308862865696,
+        "decode_ms": 3848.789,
+        "prompt_tokens": 52,
+        "prompt_ms": 436.959,
+        "drafted": 178,
+        "accepted": 69,
+        "text_sha256": "a69a7051ef5516f53b00c8986eacd026c3ea604d3da02248efe4e7e9e37d1e09"
+      },
+      {
+        "workload": "chinese",
+        "tokens": 96,
+        "decode_tps": 24.690350517210863,
+        "decode_ms": 3847.657,
+        "prompt_tokens": 39,
+        "prompt_ms": 440.778,
+        "drafted": 178,
+        "accepted": 69,
+        "text_sha256": "3823f80efb2dadb6187a0e4d7edaab020d7ba19bb5c211e83c74f23d9980b564"
+      },
+      {
+        "workload": "typescript",
+        "tokens": 96,
+        "decode_tps": 24.706326301912867,
+        "decode_ms": 3845.169,
+        "prompt_tokens": 52,
+        "prompt_ms": 439.78,
+        "drafted": 178,
+        "accepted": 69,
+        "text_sha256": "a69a7051ef5516f53b00c8986eacd026c3ea604d3da02248efe4e7e9e37d1e09"
+      },
+      {
+        "workload": "json",
+        "tokens": 96,
+        "decode_tps": 45.62324230455963,
+        "decode_ms": 2082.272,
+        "prompt_tokens": 55,
+        "prompt_ms": 441.768,
+        "drafted": 92,
+        "accepted": 81,
+        "text_sha256": "f1447d45675defcf00efb86f1e5fba2dd8277a5f5f1f04f28013954c506adcb9"
+      }
+    ]
+  }
+}

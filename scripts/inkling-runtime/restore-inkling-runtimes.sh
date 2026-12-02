@@ -42,10 +42,12 @@ trap 'rm -rf -- "$tmp"' EXIT
 write_router() {
     local header=$1 count=$2 index
     printf '%s\n' '#!/bin/bash' "$header"
-    if [[ "$header" == '# Tanpopo Inkling marker router v4' ]]; then
+    if [[ "$header" == '# Tanpopo Inkling marker router v4' || "$header" == '# Tanpopo Vulkan profile router v5' ]]; then
         printf 'base=%q\n' "$base"
+        local prefix='inkling-'
+        if [[ "$header" == '# Tanpopo Vulkan profile router v5' ]]; then prefix='(inkling-)?'; fi
+        printf 'if [[ ${1:-} =~ ^--tanpopo-%svulkan-([a-z][a-z0-9-]*)$ && -f "$base/profiles/${1#--}.conf" ]]; then\n' "$prefix"
         cat <<'ROUTE'
-if [[ ${1:-} =~ ^--tanpopo-inkling-vulkan-([a-z][a-z0-9-]*)$ && -f "$base/profiles/${1#--}.conf" ]]; then
     exec "$base/launch-inkling-profile.sh" "$@"
 fi
 legacy="$base/unsloth-b12588-mix-c0c3de8/linux-amd64/bin/llama-server"
@@ -69,7 +71,7 @@ for profile in "$base"/profiles/*.conf; do
     name=${profile##*/}
     "$base/launch-inkling-profile.sh" --check-profile "--${name%.conf}"
 done
-write_router '# Tanpopo Inkling marker router v4' "${#markers[@]}" > "$tmp/wrapper"
+write_router '# Tanpopo Vulkan profile router v5' "${#markers[@]}" > "$tmp/wrapper"
 chmod 755 "$tmp/wrapper"
 bash -n "$tmp/wrapper"
 if cmp -s -- "$tmp/wrapper" "$entry"; then
@@ -84,7 +86,8 @@ write_router '# Tanpopo Inkling marker router v3' "${#markers[@]}" > "$tmp/v3"
     engines[1]=$vulkan_previous
     write_router '# Tanpopo Inkling marker router v2' "${#markers[@]}"
 ) > "$tmp/previous"
-if cmp -s -- "$tmp/legacy" "$entry" || cmp -s -- "$tmp/previous" "$entry" || cmp -s -- "$tmp/v3" "$entry"; then
+write_router '# Tanpopo Inkling marker router v4' "${#markers[@]}" > "$tmp/v4"
+if cmp -s -- "$tmp/v4" "$entry" || cmp -s -- "$tmp/legacy" "$entry" || cmp -s -- "$tmp/previous" "$entry" || cmp -s -- "$tmp/v3" "$entry"; then
     elf "$fallback" || fail "舊路由的套件入口已失效，請重新安裝套件"
     mv -fT -- "$tmp/wrapper" "$entry"
     echo "已升級 ROCm 與 Vulkan 路由"

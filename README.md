@@ -2,9 +2,9 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[Latest release · Tanpopo 1.26.1202 build 0713](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-0713)
+[Latest release · Tanpopo 1.26.1202 build 1004](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1004)
 
-On a Radeon 8060S running Inkling-2-Mini, adaptive DSpark reached 51.1 tokens/s for TypeScript rewrites and 51.7 tokens/s for structured JSON. Chinese prose stayed near 27 tokens/s. The release includes an optional Linux x64 Vulkan runtime for this hardware. [Measurements and setup](docs/INKLING2-MINI.md)
+**Experimental Inkling decoding on Radeon 8060S.** A trained cross-layer adapter lets each position in the DSpark draft read the preceding position. In two runs per prompt, English generation averaged 27.34 tokens/s with the adapter and 27.92 with the original draft. Chinese prose stayed near 27 tokens/s. The release includes the Linux Vulkan engine and a small patch for the original Q8_0 draft. The Qwen3.8-27B DSpine profile has a separate source build. [Inkling setup and measurements](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞) · [Qwen DSpine](docs/DSPINE.md)
 
 Open **Model downloads → Popular models → 30B class** and select Inkling-2-Mini. Choose **UD-Q4_K_XL** or **UD-Q8_K_XL** for llama-server. On Apple Silicon, choose **4-bit MLX** or **8-bit MLX** for native text and image inference. Both MLX checkpoints passed text, image and streaming smoke tests on an M4 Pro. [Inkling setup and validation](docs/INKLING2-MINI.md)
 

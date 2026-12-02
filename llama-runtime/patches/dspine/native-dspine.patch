@@ -1,0 +1,679 @@
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 192f70607f1e..ff34473aa1c0 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -357,6 +357,10 @@ common_models_handler common_models_handler_init(const common_params & params, l
+                                              params.speculative.types.end(),
+                                              COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR) != params.speculative.types.end();
+ 
++    const bool spec_type_draft_dspine = std::find(params.speculative.types.begin(),
++                                           params.speculative.types.end(),
++                                           COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE) != params.speculative.types.end();
++
+     const bool spec_type_draft_eagle3 = std::find(params.speculative.types.begin(),
+                                            params.speculative.types.end(),
+                                            COMMON_SPECULATIVE_TYPE_DRAFT_EAGLE3) != params.speculative.types.end();
+@@ -381,7 +385,7 @@ common_models_handler common_models_handler_init(const common_params & params, l
+     opts.offline         = params.offline;
+     opts.download_mtp    = spec_type_draft_mtp;
+     opts.download_eagle3 = spec_type_draft_eagle3;
+-    opts.download_dflash = spec_type_draft_dflash || spec_type_draft_dflash2 || spec_type_draft_lilicorr;
++    opts.download_dflash = spec_type_draft_dflash || spec_type_draft_dflash2 || spec_type_draft_lilicorr || spec_type_draft_dspine;
+     opts.download_dspark = spec_type_draft_dspark;
+     opts.download_mmproj = use_mmproj && !params.no_mmproj
+                         && params.mmproj.path.empty() && params.mmproj.url.empty();
+diff --git a/common/common.h b/common/common.h
+index e16bee7c1629..5bea4765a6ad 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -182,6 +182,7 @@ enum common_speculative_type {
+     COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK,   // DSpark speculative decoding (DFlash + Markov head)
+     COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2,  // DFlash2 speculative decoding (DFlash + selector)
+     COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR, // LiliCorr speculative decoding (DFlash + scorer)
++    COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE,   // DSpine speculative decoding (DFlash + code bridge)
+     COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE,   // simple self-speculative decoding based on n-grams
+     COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K,    // self-speculative decoding with n-gram keys only
+     COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V,  // self-speculative decoding with n-gram keys and 4 m-gram values
+@@ -421,7 +422,8 @@ struct common_params_speculative {
+                    t == COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH  ||
+                    t == COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK  ||
+                    t == COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2 ||
+-                   t == COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR;
++                   t == COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR ||
++                   t == COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE;
+         });
+ 
+         return needs_rs_seq ? draft.n_max : 0u;
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index b40eb5535f73..810b73ba520e 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -78,6 +78,7 @@ const std::map<std::string, common_speculative_type> common_speculative_type_fro
+     {"draft-dspark",   COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK},
+     {"draft-dflash2",  COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2},
+     {"draft-lilicorr", COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR},
++    {"draft-dspine",   COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE},
+     {"ngram-simple",   COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE},
+     {"ngram-map-k",    COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K},
+     {"ngram-map-k4v",  COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V},
+@@ -1496,7 +1497,7 @@ struct common_speculative_impl_draft_dspark final : public common_speculative_im
+ };
+ 
+ // DFlash2: walks the lattice of the selector over the top-k candidates of the block
+-struct common_speculative_impl_draft_dflash2 final : public common_speculative_impl_draft_dflash {
++struct common_speculative_impl_draft_dflash2 : public common_speculative_impl_draft_dflash {
+     int32_t selector_top_k = 0;
+ 
+     // probabilistic drafting: one generator per sequence and the seed it was last seeded with (-1: reseed)
+@@ -1504,13 +1505,25 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+     std::vector<int64_t>      dflash2_seed;
+ 
+     common_speculative_impl_draft_dflash2(const common_params_speculative & params, uint32_t n_seq)
+-        : common_speculative_impl_draft_dflash(params, n_seq, COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2)
++        : common_speculative_impl_draft_dflash2(params, n_seq, COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2,
++                llama_model_dflash_selector_top_k(llama_get_model(params.draft.ctx_dft)))
++    {
++        init_lattice();
++    }
++
++protected:
++    // for drafts that pack their own [top_k candidates, top_k x top_k scores] lattice for this walk
++    common_speculative_impl_draft_dflash2(const common_params_speculative & params, uint32_t n_seq,
++            common_speculative_type type, int32_t top_k)
++        : common_speculative_impl_draft_dflash(params, n_seq, type)
++        , selector_top_k(top_k)
+     {
+-        selector_top_k = llama_model_dflash_selector_top_k(llama_get_model(this->params.ctx_dft));
+         dflash2_rng.resize(n_seq);
+         dflash2_seed.assign(n_seq, -1);
++    }
+ 
+-        // DFlash2 reads its selector lattice from h_nextn and never consumes raw logits
++    // DFlash2 reads its selector lattice from h_nextn and never consumes raw logits
++    void init_lattice() {
+         init({
+             /* .n_draft_max      = */ block_size - 1,
+             /* .backend_sampling = */ false,
+@@ -1519,6 +1532,7 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+         });
+     }
+ 
++public:
+     void begin(llama_seq_id seq_id, const llama_tokens & prompt) override {
+         if (seq_id >= 0 && seq_id < (llama_seq_id) n_seq) {
+             // reseed per request rather than per round, or two identical requests differ
+@@ -1657,6 +1671,30 @@ struct common_speculative_impl_draft_dflash2 final : public common_speculative_i
+     }
+ };
+ 
++// DSpine: the code bridge rescores the top-k candidates of the block into a lattice that DFlash2 walks
++struct common_speculative_impl_draft_dspine final : public common_speculative_impl_draft_dflash2 {
++    common_speculative_impl_draft_dspine(const common_params_speculative & params, uint32_t n_seq)
++        : common_speculative_impl_draft_dflash2(params, n_seq, COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE, head_top_k(params))
++    {
++        // the code bridge and the lattice need whole blocks, so the blocks of all sequences must fit one draft ubatch
++        const int64_t n_block_tokens = std::min(this->params.n_max, block_size - 1) + 1;
++        if ((int64_t) n_seq * n_block_tokens > (int64_t) llama_n_ubatch(this->params.ctx_dft)) {
++            throw std::runtime_error("DSpine draft needs --spec-draft-n-ubatch >= n_parallel * (--spec-draft-n-max + 1)");
++        }
++
++        init_lattice();
++    }
++
++private:
++    static int32_t head_top_k(const common_params_speculative & params) {
++        char buf[16] = {};
++        if (llama_model_meta_val_str(llama_get_model(params.draft.ctx_dft), "dflash.dspine.head_topk", buf, sizeof(buf)) < 0) {
++            return 0;
++        }
++        return std::atoi(buf);
++    }
++};
++
+ // LiliCorr: walks the lattice of the scorer over the top-k candidates of the block, which reads the
+ // context features of the anchor; they come back from the injection and are kept per sequence
+ struct common_speculative_impl_draft_lilicorr final : public common_speculative_impl_draft_dflash {
+@@ -2810,6 +2848,7 @@ std::string common_speculative_type_to_str(common_speculative_type type) {
+         case COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK:   return "draft-dspark";
+         case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2:  return "draft-dflash2";
+         case COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR: return "draft-lilicorr";
++        case COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE:   return "draft-dspine";
+         case COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE:   return "ngram-simple";
+         case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K:    return "ngram-map-k";
+         case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V:  return "ngram-map-k4v";
+@@ -2901,6 +2940,7 @@ int32_t common_speculative_n_max(const common_params_speculative * spec) {
+             case COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK:
+             case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2:
+             case COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR:
++            case COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE:
+                 n_max = std::max(n_max, std::max(0, spec->draft.n_max));
+                 break;
+             case COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE:
+@@ -3075,7 +3115,8 @@ common_params common_base_params_to_speculative(const common_params & params) {
+             return t == COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH  ||
+                    t == COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK  ||
+                    t == COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2 ||
+-                   t == COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR;
++                   t == COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR ||
++                   t == COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE;
+         });
+     if (has_block_draft) {
+         // per-seq output positions: DFlash decodes anchor + n_max masks (n_max + 1); DSpark n_max -> +1 covers both
+@@ -3194,9 +3235,10 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+         // the DFlash family types share the draft context, so one run uses at most one of them
+         const uint32_t dflash_configs = enabled_configs & (
+                 (1u << COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH)  | (1u << COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK) |
+-                (1u << COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2) | (1u << COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR));
++                (1u << COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2) | (1u << COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR) |
++                (1u << COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE));
+         if (dflash_configs & (dflash_configs - 1)) {
+-            throw std::runtime_error("draft-dflash, draft-dflash2, draft-dspark and draft-lilicorr cannot be combined");
++            throw std::runtime_error("draft-dflash, draft-dflash2, draft-dspark, draft-lilicorr and draft-dspine cannot be combined");
+         }
+ 
+         auto add_config_if_enabled = [&](common_speculative_type type, bool available = true) {
+@@ -3206,7 +3248,7 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+         };
+ 
+         // when adding a new type - update here the logic above
+-        static_assert(COMMON_SPECULATIVE_TYPE_COUNT == 13);
++        static_assert(COMMON_SPECULATIVE_TYPE_COUNT == 14);
+ 
+         // this list here defines the priority of the speculators
+         // the one with highest priority are listed first
+@@ -3223,6 +3265,7 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+         add_config_if_enabled(COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK,   params.draft.ctx_dft != nullptr);
+         add_config_if_enabled(COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2,  params.draft.ctx_dft != nullptr);
+         add_config_if_enabled(COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR, params.draft.ctx_dft != nullptr);
++        add_config_if_enabled(COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE,   params.draft.ctx_dft != nullptr);
+     }
+ 
+     std::vector<std::unique_ptr<common_speculative_impl>> impls = {};
+@@ -3246,13 +3289,15 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+             case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH:
+             case COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK:
+             case COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2:
+-            case COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR: {
++            case COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR:
++            case COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE: {
+                 common_speculative_type type_model = COMMON_SPECULATIVE_TYPE_NONE;
+                 switch (llama_model_dflash_variant(llama_get_model(config.params.draft.ctx_dft))) {
+                     case LLAMA_DFLASH_VARIANT_DFLASH:   type_model = COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH;   break;
+                     case LLAMA_DFLASH_VARIANT_DFLASH2:  type_model = COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH2;  break;
+                     case LLAMA_DFLASH_VARIANT_DSPARK:   type_model = COMMON_SPECULATIVE_TYPE_DRAFT_DSPARK;   break;
+                     case LLAMA_DFLASH_VARIANT_LILICORR: type_model = COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR; break;
++                    case LLAMA_DFLASH_VARIANT_DSPINE:   type_model = COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE;   break;
+                     case LLAMA_DFLASH_VARIANT_NONE:     break;
+                 }
+                 if (type_model == COMMON_SPECULATIVE_TYPE_NONE) {
+@@ -3276,6 +3321,9 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+                     case COMMON_SPECULATIVE_TYPE_DRAFT_LILICORR:
+                         impls.push_back(std::make_unique<common_speculative_impl_draft_lilicorr>(config.params, n_seq));
+                         break;
++                    case COMMON_SPECULATIVE_TYPE_DRAFT_DSPINE:
++                        impls.push_back(std::make_unique<common_speculative_impl_draft_dspine>(config.params, n_seq));
++                        break;
+                     default:
+                         impls.push_back(std::make_unique<common_speculative_impl_draft_dflash>(config.params, n_seq));
+                         break;
+diff --git a/common/speculative.h b/common/speculative.h
+index 949114f35609..e9670ad49a49 100644
+--- a/common/speculative.h
++++ b/common/speculative.h
+@@ -73,7 +73,7 @@ struct common_speculative_draft_params {
+     // the generated draft from the last _draft() call
+     llama_tokens * result;
+ 
+-    // candidate distribution per drafted token; set it to make draft-simple, draft-mtp and draft-dflash2 sample
++    // candidate distribution per drafted token; set it to make draft-simple, draft-mtp, draft-dflash2 and draft-dspine sample
+     std::vector<std::vector<llama_token_data>> * result_q = nullptr;
+ 
+     // the target's temp and seed, read only when the drafter samples probabilistically
+diff --git a/include/llama.h b/include/llama.h
+index 7122143e5c61..f2b2d9ee3c65 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -235,6 +235,7 @@ extern "C" {
+         LLAMA_DFLASH_VARIANT_DFLASH2  = 1,
+         LLAMA_DFLASH_VARIANT_DSPARK   = 2,
+         LLAMA_DFLASH_VARIANT_LILICORR = 3,
++        LLAMA_DFLASH_VARIANT_DSPINE   = 4,
+     };
+ 
+     // TODO: simplify (https://github.com/ggml-org/llama.cpp/pull/9294#pullrequestreview-2286561979)
+diff --git a/src/llama-arch.cpp b/src/llama-arch.cpp
+index 1c90b2180bfd..600ddda1f371 100644
+--- a/src/llama-arch.cpp
++++ b/src/llama-arch.cpp
+@@ -445,6 +445,8 @@ static const std::map<llm_kv, const char *> LLM_KV_NAMES = {
+     { LLM_KV_DFLASH_CONV_GROUP_SIZE,  "%s.conv_group_size"  },
+     { LLM_KV_DFLASH_SELECTOR_RANK,    "%s.selector_rank"    },
+     { LLM_KV_DFLASH_SELECTOR_TOP_K,   "%s.selector_top_k"   },
++    { LLM_KV_DSPINE_HEAD_TOPK,        "%s.dspine.head_topk" },
++    { LLM_KV_DSPINE_EPS,              "%s.dspine.eps"       },
+ 
+     { LLM_KV_LILICORR_HIDDEN_SIZE,       "lilicorr.hidden_size"      },
+     { LLM_KV_LILICORR_CANDIDATE_TOPK,    "lilicorr.candidate_topk"   },
+@@ -915,6 +917,12 @@ static const std::map<llm_tensor, const char *> LLM_TENSOR_NAMES = {
+     { LLM_TENSOR_LILICORR_OUT_HEAD,                      "lilicorr.out_head" },
+     { LLM_TENSOR_LILICORR_IN_HEAD,                       "lilicorr.in_head" },
+     { LLM_TENSOR_LILICORR_ANCHOR_OUT_HEAD,               "lilicorr.anchor_out_head" },
++    { LLM_TENSOR_DSPINE_CODEBOOK,                        "dspine_codebook" },
++    { LLM_TENSOR_DSPINE_GATE,                            "dspine_gate" },
++    { LLM_TENSOR_DSPINE_PRED_GATE,                       "dspine_pred_gate" },
++    { LLM_TENSOR_DSPINE_PREV,                            "dspine_prev" },
++    { LLM_TENSOR_DSPINE_READ,                            "blk.%d.dspine_read" },
++    { LLM_TENSOR_DSPINE_WRITE,                           "blk.%d.dspine_write" },
+     { LLM_TENSOR_CCA_CONV_GRP,                           "blk.%d.cca_conv_grp" },
+     { LLM_TENSOR_CCA_TEMP,                               "blk.%d.cca_temp" },
+     { LLM_TENSOR_RES_SCALE_IN,                           "res_scale_in" },
+@@ -1329,6 +1337,12 @@ static const std::map<llm_tensor, llm_tensor_info> LLM_TENSOR_INFOS = {
+     {LLM_TENSOR_LILICORR_OUT_HEAD,          {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_LILICORR_IN_HEAD,           {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_LILICORR_ANCHOR_OUT_HEAD,   {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_DSPINE_CODEBOOK,            {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_GET_ROWS}},
++    {LLM_TENSOR_DSPINE_GATE,                {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_DSPINE_PRED_GATE,           {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_DSPINE_PREV,                {LLM_TENSOR_LAYER_OUTPUT,    GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_DSPINE_READ,                {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
++    {LLM_TENSOR_DSPINE_WRITE,               {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+ 
+     {LLM_TENSOR_CCA_CONV_GRP,               {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL_MAT}},
+     {LLM_TENSOR_CCA_TEMP,                   {LLM_TENSOR_LAYER_REPEATING, GGML_OP_MUL}},
+diff --git a/src/llama-arch.h b/src/llama-arch.h
+index a8c0fdf098fd..8ca1722b26d9 100644
+--- a/src/llama-arch.h
++++ b/src/llama-arch.h
+@@ -491,6 +491,8 @@ enum llm_kv {
+     LLM_KV_DFLASH_CONV_GROUP_SIZE,
+     LLM_KV_DFLASH_SELECTOR_RANK,
+     LLM_KV_DFLASH_SELECTOR_TOP_K,
++    LLM_KV_DSPINE_HEAD_TOPK,
++    LLM_KV_DSPINE_EPS,
+     LLM_KV_LILICORR_HIDDEN_SIZE,
+     LLM_KV_LILICORR_CANDIDATE_TOPK,
+     LLM_KV_LILICORR_NUM_HEADS,
+@@ -920,6 +922,12 @@ enum llm_tensor {
+     LLM_TENSOR_LILICORR_OUT_HEAD,
+     LLM_TENSOR_LILICORR_IN_HEAD,
+     LLM_TENSOR_LILICORR_ANCHOR_OUT_HEAD,
++    LLM_TENSOR_DSPINE_CODEBOOK,
++    LLM_TENSOR_DSPINE_GATE,
++    LLM_TENSOR_DSPINE_PRED_GATE,
++    LLM_TENSOR_DSPINE_PREV,
++    LLM_TENSOR_DSPINE_READ,
++    LLM_TENSOR_DSPINE_WRITE,
+     LLM_TENSOR_CCA_CONV_GRP,
+     LLM_TENSOR_CCA_TEMP,
+     LLM_TENSOR_RES_SCALE_IN,
+diff --git a/src/llama-hparams.h b/src/llama-hparams.h
+index 642f901186ba..7f58e4385238 100644
+--- a/src/llama-hparams.h
++++ b/src/llama-hparams.h
+@@ -310,6 +310,8 @@ struct llama_hparams {
+     uint32_t lilicorr_layers         = 0;
+     float    lilicorr_vector_eps     = 0.0f;
+     float    lilicorr_logit_scale    = 0.0f;
++    uint32_t dspine_head_topk        = 0;
++    float    dspine_eps              = 0.0f;
+ 
+     // llama4 smallthinker
+     uint32_t n_moe_layer_step        = 0;
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 629b3a7a6899..52640435f879 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -3652,6 +3652,7 @@ llama_dflash_variant llama_model_dflash_variant(const llama_model * model) {
+         case llama_model_dflash::VARIANT_DFLASH2:  return LLAMA_DFLASH_VARIANT_DFLASH2;
+         case llama_model_dflash::VARIANT_DSPARK:   return LLAMA_DFLASH_VARIANT_DSPARK;
+         case llama_model_dflash::VARIANT_LILICORR: return LLAMA_DFLASH_VARIANT_LILICORR;
++        case llama_model_dflash::VARIANT_DSPINE:   return LLAMA_DFLASH_VARIANT_DSPINE;
+     }
+ 
+     return LLAMA_DFLASH_VARIANT_NONE;
+diff --git a/src/llama-model.h b/src/llama-model.h
+index 1cc5d743a781..d3493332e7fc 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -438,6 +438,9 @@ struct llama_layer {
+     struct ggml_tensor * lilicorr_mlp_2_b         = nullptr;
+     struct ggml_tensor * lilicorr_mlp_2_s         = nullptr;
+ 
++    struct ggml_tensor * dspine_read  = nullptr;
++    struct ggml_tensor * dspine_write = nullptr;
++
+     // mamba proj
+     struct ggml_tensor * ssm_in  = nullptr;
+     struct ggml_tensor * ssm_x   = nullptr;
+@@ -967,6 +970,12 @@ struct llama_model {
+     struct ggml_tensor * lilicorr_anchor_out_head     = nullptr;
+     struct ggml_tensor * lilicorr_anchor_out_head_b   = nullptr;
+ 
++    struct ggml_tensor * dspine_codebook  = nullptr;
++    struct ggml_tensor * dspine_gate      = nullptr;
++    struct ggml_tensor * dspine_gate_b    = nullptr;
++    struct ggml_tensor * dspine_pred_gate = nullptr;
++    struct ggml_tensor * dspine_prev      = nullptr;
++
+ 
+     // unified vector to store target-model extracted layer ids in eagle3, dflash, etc.
+     std::vector<int32_t> target_layer_ids;
+diff --git a/src/models/dflash.cpp b/src/models/dflash.cpp
+index 98a8d1d9acec..52c47594cb87 100644
+--- a/src/models/dflash.cpp
++++ b/src/models/dflash.cpp
+@@ -39,6 +39,10 @@ void llama_model_dflash::load_arch_hparams(llama_model_loader & ml) {
+     const bool has_markov   = ml.get_tensor_meta("markov_w1.weight")       != nullptr;
+     const bool has_selector = ml.get_tensor_meta("selector_hidden.weight") != nullptr;
+     const bool has_lilicorr = ml.get_key(LLM_KV_LILICORR_HIDDEN_SIZE, hparams.lilicorr_hidden_size, false);
++    const bool has_dspine   = ml.get_key(LLM_KV_DSPINE_HEAD_TOPK, hparams.dspine_head_topk, false);
++    if (has_dspine && (has_markov || has_selector || has_lilicorr)) {
++        throw std::runtime_error("invalid DSpine DFlash metadata");
++    }
+     if (has_markov) {
+         variant = VARIANT_DSPARK;
+     } else if (has_selector) {
+@@ -46,6 +50,9 @@ void llama_model_dflash::load_arch_hparams(llama_model_loader & ml) {
+     } else if (has_lilicorr) {
+         variant = VARIANT_LILICORR;
+         load_hparams_lilicorr(ml);
++    } else if (has_dspine) {
++        variant = VARIANT_DSPINE;
++        load_hparams_dspine(ml);
+     }
+ 
+     if (!ml.get_arr(LLM_KV_TARGET_LAYERS, target_layer_ids, false)) {
+@@ -104,6 +111,7 @@ void llama_model_dflash::load_arch_tensors(llama_model_loader &) {
+         case VARIANT_DSPARK:   load_tensors_dspark(n_vocab_draft); break;
+         case VARIANT_DFLASH2:  load_tensors_dflash2();             break;
+         case VARIANT_LILICORR: load_tensors_lilicorr();            break;
++        case VARIANT_DSPINE:   load_tensors_dspine();              break;
+         case VARIANT_DFLASH:                                       break;
+     }
+ 
+@@ -467,6 +475,8 @@ ggml_tensor * llama_model_dflash::graph_base::build_layers(ggml_tensor * inp_tok
+         }
+         cb(cur, "l_out", il);
+ 
++        cur = build_layer_out(cur, il);
++
+         inpL = cur;
+     }
+ 
+@@ -546,6 +556,7 @@ std::unique_ptr<llm_graph_context> llama_model_dflash::build_arch_graph(const ll
+                 case VARIANT_DFLASH2:  return std::make_unique<graph_dflash2>(params);
+                 case VARIANT_DSPARK:   return std::make_unique<graph_dspark>(params);
+                 case VARIANT_LILICORR: return std::make_unique<graph_lilicorr>(params);
++                case VARIANT_DSPINE:   return std::make_unique<graph_dspine>(params);
+             }
+             GGML_ABORT("invalid DFlash variant");
+         default:
+diff --git a/src/models/dspine.cpp b/src/models/dspine.cpp
+new file mode 100644
+index 000000000000..fb11e823ea3c
+--- /dev/null
++++ b/src/models/dspine.cpp
+@@ -0,0 +1,203 @@
++#include "models.h"
++
++#include "llama-impl.h"
++
++#include <cmath>
++
++// DSpine packs [top_k candidates, top_k x top_k transition scores] into one n_embd row per block position
++void llama_model_dflash::load_hparams_dspine(llama_model_loader & ml) {
++    ml.get_key(LLM_KV_DSPINE_EPS, hparams.dspine_eps, false);
++    bool causal = false;
++    ml.get_key(LLM_KV_ATTENTION_CAUSAL, causal, false);
++    const uint32_t top_k = hparams.dspine_head_topk;
++    if (!causal || !std::isfinite(hparams.dspine_eps) || !(hparams.dspine_eps > 0.0f) || top_k < 2 || top_k > 64 || (top_k & (top_k - 1)) != 0 || hparams.dflash_block_size < 2 ||
++            hparams.dflash_selector_top_k > 0 || (uint64_t) top_k * (top_k + 1) > hparams.n_embd) {
++        throw std::runtime_error("invalid DSpine DFlash metadata");
++    }
++}
++
++void llama_model_dflash::load_tensors_dspine() {
++    LLAMA_LOAD_LOCALS;
++
++    const struct ggml_tensor * codebook_meta = ml->get_tensor_meta("dspine_codebook.weight");
++    const struct ggml_tensor * gate_meta     = ml->get_tensor_meta("dspine_gate.weight");
++    const bool conv_meta = hparams.dflash_conv_kernel_size > 0 && hparams.dflash_conv_group_size > 0;
++    // the bridge and lattice are built on the plain DFlash layers only
++    if (!codebook_meta || !gate_meta || d2t || conv_meta || backbone != BACKBONE_BASE) {
++        throw std::runtime_error("DSpine draft needs its code bridge, a plain DFlash decoder and the full target vocabulary");
++    }
++    const int64_t code_size = codebook_meta->ne[0];
++    const int64_t rank      = gate_meta->ne[1];
++    // checked before any tensor is created: the buffer probe of a zero-size weight aborts
++    if (code_size <= 0 || rank <= 0 || n_vocab < (int64_t) hparams.dspine_head_topk) {
++        throw std::runtime_error("invalid DSpine code bridge size");
++    }
++
++    dspine_codebook  = create_tensor(tn(LLM_TENSOR_DSPINE_CODEBOOK,  "weight"), { code_size, n_vocab }, 0);
++    dspine_gate      = create_tensor(tn(LLM_TENSOR_DSPINE_GATE,      "weight"), { code_size, rank }, 0);
++    dspine_gate_b    = create_tensor(tn(LLM_TENSOR_DSPINE_GATE,      "bias"),   { rank }, 0);
++    dspine_pred_gate = create_tensor(tn(LLM_TENSOR_DSPINE_PRED_GATE, "weight"), { code_size, rank }, 0);
++    dspine_prev      = create_tensor(tn(LLM_TENSOR_DSPINE_PREV,      "weight"), { code_size, rank }, 0);
++    for (int i = 0; i < n_layer; ++i) {
++        layers[i].dspine_read  = create_tensor(tn(LLM_TENSOR_DSPINE_READ,  "weight", i), { n_embd, code_size }, 0);
++        layers[i].dspine_write = create_tensor(tn(LLM_TENSOR_DSPINE_WRITE, "weight", i), { rank, n_embd }, 0);
++    }
++
++    LLAMA_LOG_INFO("%s: DSpine code bridge: code size = %lld, rank = %lld, head top-k = %u\n", __func__,
++            (long long) code_size, (long long) rank, hparams.dspine_head_topk);
++}
++
++// rows [beg, beg + n) of every block of a [ne0, n_rows, n_blocks] tensor
++static ggml_tensor * dspine_block_rows(ggml_context * ctx0, ggml_tensor * x, int64_t beg, int64_t n) {
++    return ggml_cont(ctx0, ggml_view_3d(ctx0, x, x->ne[0], n, x->ne[2], x->nb[1], x->nb[2], beg * x->nb[1]));
++}
++
++// sqrt(code_size) * codebook[anchor] for every block: [code_size, n_blocks]
++static ggml_tensor * build_dspine_anchor_codes(ggml_context * ctx0, const llama_model & model, ggml_tensor * tokens, int64_t n_rows, int64_t n_blocks) {
++    ggml_tensor * anchors = ggml_cont_1d(ctx0, ggml_view_2d(ctx0, tokens, 1, n_blocks, n_rows * tokens->nb[0], 0), n_blocks);
++    return ggml_scale(ctx0, ggml_get_rows(ctx0, model.dspine_codebook, anchors), sqrtf((float) model.dspine_codebook->ne[0]));
++}
++
++// DSpine code write after a layer: block row t > 0 gets a message gated by its own code and the code of row t - 1
++ggml_tensor * llama_model_dflash::graph_dspine::build_layer_out(ggml_tensor * raw, int il) {
++    if (!anchor_codes) {
++        return raw;
++    }
++
++    const auto & layer = model.layers[il];
++
++    const int64_t code_size = anchor_codes->ne[0];
++    const int64_t n_blocks  = anchor_codes->ne[1];
++    const int64_t n_rows    = n_tokens / n_blocks;
++    const int64_t rank      = model.dspine_gate->ne[1];
++    const float   eps       = hparams.dspine_eps;
++
++    // the reference adds eps after the square root, so this is neither ggml_rms_norm nor ggml_l2_norm
++    ggml_tensor * rms        = ggml_sqrt(ctx0, ggml_scale(ctx0, ggml_sum_rows(ctx0, ggml_sqr(ctx0, raw)), 1.0f / n_embd));
++    ggml_tensor * normalized = ggml_div(ctx0, raw, ggml_scale_bias(ctx0, rms, 1.0f, eps));
++
++    ggml_tensor * proj  = build_lora_mm(layer.dspine_read, normalized);
++    ggml_tensor * codes = ggml_div(ctx0, ggml_scale(ctx0, proj, sqrtf((float) code_size)),
++            ggml_scale_bias(ctx0, ggml_sqrt(ctx0, ggml_sum_rows(ctx0, ggml_sqr(ctx0, proj))), 1.0f, eps));
++
++    // row 0 of each block carries the exact code of the anchor token
++    codes = ggml_concat(ctx0, ggml_reshape_3d(ctx0, anchor_codes, code_size, 1, n_blocks),
++            dspine_block_rows(ctx0, ggml_reshape_3d(ctx0, codes, code_size, n_rows, n_blocks), 1, n_rows - 1), 1);
++
++    ggml_tensor * query  = build_lora_mm(model.dspine_gate,      codes);
++    ggml_tensor * sender = build_lora_mm(model.dspine_pred_gate, codes);
++    ggml_tensor * value  = build_lora_mm(model.dspine_prev,      codes);
++
++    // move the sender terms one row down inside each block: row 0 gets a zero message
++    const auto shift = [&](ggml_tensor * x) {
++        return ggml_pad_ext(ctx0, dspine_block_rows(ctx0, x, 0, n_rows - 1), 0, 0, 1, 0, 0, 0, 0, 0);
++    };
++    ggml_tensor * gate = ggml_sigmoid(ctx0, ggml_add(ctx0, ggml_add(ctx0, query, shift(sender)), model.dspine_gate_b));
++    ggml_tensor * msg  = ggml_reshape_2d(ctx0, ggml_mul(ctx0, gate, shift(value)), rank, n_tokens);
++
++    ggml_tensor * delta = build_lora_mm(layer.dspine_write, msg);
++
++    write_raw   = raw;
++    write_rms   = rms;
++    write_query = ggml_reshape_2d(ctx0, query, rank, n_tokens);
++
++    ggml_tensor * cur = ggml_add(ctx0, raw, ggml_mul(ctx0, delta, rms));
++    cb(cur, "dspine_out", il);
++
++    return cur;
++}
++
++// DSpine refinement: redo the last code write with the exact code of each predecessor candidate, then score
++// the top_k candidates of each block row. Packed as [candidates, top_k x top_k scores] for the CPU-side walk.
++void llama_model_dflash::graph_dspine::build_lattice(ggml_tensor * output, ggml_tensor * output_s) {
++    const auto & last = model.layers[hparams.n_layer() - 1];
++
++    const int64_t code_size = anchor_codes->ne[0];
++    const int64_t n_blocks  = anchor_codes->ne[1];
++    const int64_t n_rows    = n_tokens / n_blocks;
++    const int64_t n_pos     = n_rows - 1; // block rows 1..n_rows-1 are drafts
++    const int64_t rank      = model.dspine_gate->ne[1];
++    const int64_t top_k     = hparams.dspine_head_topk;
++
++    ggml_tensor * cand     = ggml_reshape_3d(ctx0, ggml_top_k(ctx0, res->t_logits, top_k), top_k, n_rows, n_blocks);
++    ggml_tensor * cand_pos = dspine_block_rows(ctx0, cand, 1, n_pos);
++
++    // predecessor codes: the anchor for row 1, the candidates of row t - 1 for row t
++    ggml_tensor * codes = ggml_repeat_4d(ctx0, ggml_reshape_4d(ctx0, anchor_codes, code_size, 1, 1, n_blocks), code_size, top_k, 1, n_blocks);
++    if (n_pos > 1) {
++        ggml_tensor * ids  = ggml_reshape_1d(ctx0, dspine_block_rows(ctx0, cand, 1, n_pos - 1), top_k * (n_pos - 1) * n_blocks);
++        ggml_tensor * prev = ggml_scale(ctx0, ggml_get_rows(ctx0, model.dspine_codebook, ids), sqrtf((float) code_size));
++        codes = ggml_concat(ctx0, codes, ggml_reshape_4d(ctx0, prev, code_size, top_k, n_pos - 1, n_blocks), 2);
++    }
++
++    ggml_tensor * query = ggml_reshape_4d(ctx0, dspine_block_rows(ctx0, ggml_reshape_3d(ctx0, write_query, rank, n_rows, n_blocks), 1, n_pos), rank, 1, n_pos, n_blocks);
++    ggml_tensor * raw   = ggml_reshape_4d(ctx0, dspine_block_rows(ctx0, ggml_reshape_3d(ctx0, write_raw, n_embd, n_rows, n_blocks), 1, n_pos), n_embd, 1, n_pos, n_blocks);
++    ggml_tensor * rms   = ggml_reshape_4d(ctx0, dspine_block_rows(ctx0, ggml_reshape_3d(ctx0, write_rms, 1, n_rows, n_blocks), 1, n_pos), 1, 1, n_pos, n_blocks);
++
++    // the CPU repack kernels take no 4D src1; merging only the position and block dims keeps ne11 = top_k for the GPU kernels
++    const int64_t n_mats   = n_pos * n_blocks;
++    ggml_tensor * codes_3d = ggml_reshape_3d(ctx0, codes, code_size, top_k, n_mats);
++    ggml_tensor * sender   = ggml_reshape_4d(ctx0, build_lora_mm(model.dspine_pred_gate, codes_3d), rank, top_k, n_pos, n_blocks);
++    ggml_tensor * value    = ggml_reshape_4d(ctx0, build_lora_mm(model.dspine_prev,      codes_3d), rank, top_k, n_pos, n_blocks);
++
++    ggml_tensor * gate = ggml_sigmoid(ctx0, ggml_add(ctx0, ggml_add(ctx0, sender, query), model.dspine_gate_b));
++    ggml_tensor * msg  = ggml_reshape_3d(ctx0, ggml_mul(ctx0, gate, value), rank, top_k, n_mats);
++
++    ggml_tensor * delta   = ggml_reshape_4d(ctx0, build_lora_mm(last.dspine_write, msg), n_embd, top_k, n_pos, n_blocks);
++    ggml_tensor * refined = ggml_add(ctx0, ggml_mul(ctx0, delta, rms), raw);
++    refined = build_norm(refined, model.output_norm, NULL, LLM_NORM_RMS, -1);
++
++    ggml_tensor * head = ggml_get_rows(ctx0, output, ggml_reshape_1d(ctx0, cand_pos, top_k * n_pos * n_blocks));
++    head = ggml_reshape_4d(ctx0, head, n_embd, top_k, n_pos, n_blocks);
++
++    // scores[candidate, predecessor] of each draft row, computed like the logits in build_lora_mm
++    ggml_tensor * scores = ggml_mul_mat(ctx0, head, build_hadamard_input(output, refined));
++    if (output_s) {
++        scores = ggml_mul(ctx0, scores, output_s);
++    }
++
++    ggml_tensor * packed = ggml_concat(ctx0, ggml_cast(ctx0, cand_pos, GGML_TYPE_F32),
++            ggml_reshape_3d(ctx0, scores, top_k * top_k, n_pos, n_blocks), 0);
++    packed = ggml_pad_ext(ctx0, packed, 0, n_embd - top_k * (top_k + 1), 1, 0, 0, 0, 0, 0);
++    packed = ggml_reshape_2d(ctx0, packed, n_embd, n_tokens);
++    cb(packed, "dspine_lattice", -1);
++    res->t_h_nextn = packed;
++    ggml_build_forward_expand(gf, packed);
++}
++
++llama_model_dflash::graph_dspine::graph_dspine(const llm_graph_params & params) : graph_base(params) {
++    ASSERT_EMBD_OR_TOKEN(ubatch);
++    if (ubatch.embd || ubatch.embd_row) {
++        build_inject();
++        return;
++    }
++
++    ggml_tensor * inp_tokens = build_inp_tokens();
++
++    // DSpine writes run on whole [anchor, mask...] blocks only, so graph reservation keeps the plain decoder
++    const int64_t n_blocks = ubatch.n_seqs_unq;
++    const int64_t n_rows   = n_blocks > 0 ? n_tokens / n_blocks : 0;
++    if (n_blocks > 0 && n_tokens % n_blocks == 0 && n_rows >= 2 && n_rows <= (int64_t) hparams.dflash_block_size) {
++        anchor_codes = build_dspine_anchor_codes(ctx0, model, inp_tokens, n_rows, n_blocks);
++    }
++
++    ggml_tensor * cur = build_layers(inp_tokens);
++
++    // DSpine looks up the codebook rows of the head's candidates
++    const auto [output, output_s] = get_lm_head(*this, model);
++    if (output->ne[1] != model.dspine_codebook->ne[1]) {
++        throw std::runtime_error("DSpine draft codebook does not match the target vocabulary");
++    }
++    // a repacked head (a CPU buffer that is not host) has a backend layout that get_rows cannot read
++    ggml_backend_buffer_type_t head_buft = output->buffer ? ggml_backend_buffer_get_type(output->buffer) : nullptr;
++    ggml_backend_dev_t         head_dev  = head_buft ? ggml_backend_buft_get_device(head_buft) : nullptr;
++    if (head_dev && !ggml_backend_buft_is_host(head_buft) && ggml_backend_dev_type(head_dev) == GGML_BACKEND_DEVICE_TYPE_CPU) {
++        throw std::runtime_error("DSpine draft cannot read the rows of a repacked target head, load the target with --no-repack");
++    }
++
++    build_logits(cur);
++
++    if (anchor_codes) {
++        build_lattice(output, output_s);
++    }
++}
+diff --git a/src/models/models.h b/src/models/models.h
+index 979ceffc271b..9e88bbefbaef 100644
+--- a/src/models/models.h
++++ b/src/models/models.h
+@@ -1582,6 +1582,7 @@ struct llama_model_dflash : public llama_model_base {
+         VARIANT_DFLASH2,
+         VARIANT_DSPARK,
+         VARIANT_LILICORR,
++        VARIANT_DSPINE,
+     };
+ 
+     enum backbone_type {
+@@ -1595,12 +1596,14 @@ struct llama_model_dflash : public llama_model_base {
+     backbone_type backbone = BACKBONE_BASE;
+ 
+     void load_hparams_lilicorr(llama_model_loader & ml);
++    void load_hparams_dspine(llama_model_loader & ml);
+     void load_hparams_dsv4(llama_model_loader & ml);
+     void load_hparams_mistral_large4(llama_model_loader & ml);
+     void load_tensors_dflash2();
+     void load_tensors_dflash2_conv();
+     void load_tensors_dspark(int64_t n_vocab_draft);
+     void load_tensors_lilicorr();
++    void load_tensors_dspine();
+     void load_tensors_layers_base();
+     void load_tensors_layers_dsv4();
+     void load_tensors_layers_mistral_large4();
+@@ -1630,6 +1633,9 @@ struct llama_model_dflash : public llama_model_base {
+         ggml_tensor * build_layers(ggml_tensor * inp_tokens);
+         ggml_tensor * build_logits(ggml_tensor * cur);
+         ggml_tensor * build_rope(ggml_tensor * cur, ggml_tensor * pos, int il);
++
++        // a head can rewrite each layer's output, called by build_layers()
++        virtual ggml_tensor * build_layer_out(ggml_tensor * cur, int /*il*/) { return cur; }
+     };
+ 
+     struct graph_dflash : public graph_base {
+@@ -1648,6 +1654,22 @@ struct llama_model_dflash : public llama_model_base {
+         graph_lilicorr(const llm_graph_params & params);
+     };
+ 
++    // DSpine: a code bridge after every layer, and the lattice of the refined last write
++    struct graph_dspine : public graph_base {
++        ggml_tensor * anchor_codes = nullptr; // [code_size, n_blocks], set only when the ubatch holds whole blocks
++
++        // the last layer's state before its code write, reused by the refinement
++        ggml_tensor * write_raw   = nullptr; // [n_embd, n_tokens]
++        ggml_tensor * write_rms   = nullptr; // [1, n_tokens]
++        ggml_tensor * write_query = nullptr; // [rank, n_tokens]
++
++        graph_dspine(const llm_graph_params & params);
++
++        ggml_tensor * build_layer_out(ggml_tensor * raw, int il) override;
++
++        void build_lattice(ggml_tensor * output, ggml_tensor * output_s);
++    };
++
+     struct graph_dsv4 : public llama_model_deepseek4::graph {
+         graph_dsv4(const llm_graph_params & params);
+     };
