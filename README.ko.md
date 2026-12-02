@@ -24,9 +24,10 @@ DEMO: 노드, 모델, 응답은 모의 데이터입니다. 추론 성능이나 �
 - 별도 JSON 목록에서 자주 사용하는 GGUF 및 MLX 모델을 빠르게 선택합니다. 각 형식은 8B급, 30B급, 70B 이상으로 분류하고 그룹 안에서는 모델 이름을 알파벳순으로 표시합니다. Runtime, repository, revision, GGUF 파일 이름을 자동 입력하며 모델 항목은 JavaScript에 하드코딩하지 않습니다.
 - 서버가 Range를 지원하면 큰 파일을 64 MiB 단위, 최대 4개 Worker로 병렬 다운로드하고, 지원하지 않으면 단일 Stream으로 자동 전환합니다. 완료 항목은 자동으로 지워집니다. 저장 위치 열기는 Desktop App에서만 활성화되고 Browser에서는 비활성화됩니다.
 - Context Size, GPU Layers, Threads, KV Cache, MTP, DFlash 시작 프로필 저장. Apple Silicon에서는 MLX DFlash와 MLX MTP도 사용할 수 있습니다.
+- Linux Vulkan 시작 프로필에서 Inkling-2-Mini용 DSpark와 Qwen3.8-27B용 DSpine을 사용할 수 있습니다. [주 모델과 초안의 조합](#dspark-및-dspine)
 - 서로 독립적인 DFlash와 MMap 스위치를 간결한 ‘고급 설정’ 팝오버에 모아, 항목이 늘어도 페이지가 계속 길어지지 않도록 구성.
 - DFlash 지원 여부를 감지하고 활성화 전에 호환되는 Draft 모델 존재 여부 확인. 별도의 MMap 스위치는 llama-server와 Apple Silicon mlx-server를 모두 지원하며 파일 기반 페이지로 모델 로딩 시 메모리 부담을 줄입니다.
-- KV Cache, MMap, DFlash, MTP는 기능 기본값, 시작 Profile, 호환성 검사, Runtime 인자, 상태 저장, 오류 보고까지 통합됩니다. 추측 디코딩 모드는 서로 또는 KV Cache 양자화와 동시에 사용할 수 없습니다.
+- KV Cache, MMap, DFlash, MTP는 기능 기본값, 시작 Profile, 호환성 검사, Runtime 인자, 상태 저장, 오류 보고까지 통합됩니다. 기본 제공 DFlash와 MTP는 서로 배타적이며, 두 모드 모두 KV Cache 양자화와 함께 사용할 수 없습니다.
 - 고정된 모델 목록 대신 Hugging Face metadata와 모델 설정을 검증하여 같은 repository 또는 별도 repository의 DFlash Draft를 자동 검색 및 다운로드.
 - Markdown, 수식, reasoning API 필드, `<think>`, `<|channel|>` 사고 채널 분리 표시를 지원하는 임시 로컬 대화. 사고 과정은 생성 중 기본으로 펼쳐지고 점 세 개 애니메이션을 표시한 뒤 생성이 끝나면 자동으로 접힙니다. Token 수와 초당 출력 Token 수도 표시합니다.
 - 모델 테스트는 1회, 3회 반복, 출력 500 Token 이상의 긴 출력 테스트를 지원하며 반복 테스트는 평균 속도와 중앙값을 표시합니다.
@@ -91,6 +92,15 @@ DFlash는 기본적으로 꺼져 있습니다. Tanpopo가 아키텍처와 페어
 MMap은 실행 상태 페이지의 ‘고급 설정’ 팝오버에 있는 독립 스위치이며 기본값은 꺼짐입니다. `llama-server`와 Apple Silicon `mlx-server`를 모두 지원합니다. llama-server는 `--load-mode mmap`을 사용하고, mlx-server는 지원되는 safetensors 및 직접 사용할 수 있는 GGUF 가중치를 파일 기반 페이지로 매핑합니다. 시작 프로필에서 자동 또는 4, 8, 16, 24, 32, 48, 64, 96, 128 GB의 메모리 예약 목표를 선택할 수 있습니다. llama-server는 `--fit-target`으로 GPU Layers를 구성하고, mlx-server는 물리 메모리에서 예약 목표를 뺀 값을 MLX 할당 목표로 사용합니다. 이 값은 Runtime의 엄격한 메모리 사용 한도가 아닙니다. 첫 Token 지연 시간과 생성 속도는 저장 장치 성능 및 페이지 부하에 따라 달라집니다.
 
 시작 프로필에서 KV Cache Q8 또는 Q4를 선택하고 ‘고급 설정’의 별도 스위치로 이번 실행에 적용할지 결정합니다. 스위치를 끄면 양자화하지 않습니다. Q4는 메모리를 더 절약하고 Q8은 더 높은 정밀도를 유지합니다. KV Cache 양자화와 DFlash는 UI와 백엔드에서 상호 배타적입니다.
+
+#### DSpark 및 DSpine
+
+아래 GGUF 조합은 Radeon 8060S에서 Tanpopo로 추론을 검증했습니다. 해당 `llama-server` 엔진과 초안을 설치한 뒤 실행 상태 페이지에서 짝이 맞는 주 모델과 시작 프로필을 선택하세요.
+
+| 추측 디코딩 모드 | 검증한 주 모델 | 초안 및 설정 방법 |
+| --- | --- | --- |
+| **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | 원본 Q8_0 초안은 채택률에 따라 한 번에 2–7토큰을 제안합니다. 릴리스에서 Vulkan 엔진과 실험용 계층 간 초안을 만드는 패치 파일을 받을 수 있습니다. [DSpark 설치](scripts/inkling-runtime/README.md) |
+| **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | DSpine 엔진을 소스에서 빌드하고 호환되는 Tencent 초안을 변환하세요. 검증한 프로필은 Q4_K_M 초안을 사용하며 한 번에 최대 6토큰을 제안합니다. [DSpine 빌드 및 전환](docs/DSPINE.md#重建與切換) |
 
 ### mlx-server
 

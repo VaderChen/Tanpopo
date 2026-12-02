@@ -38,6 +38,7 @@ DEMO 使用真實介面與模擬節點、模型、回答；不代表推論效能
 - 系統設定提供服務主機目錄瀏覽器，可由 Home、檔案系統或掛載磁碟選擇 GGUF／MLX 模型目錄，不需要作業系統 Automation 權限或外部工具。
 - 可建立多組啟動參數並指定 `llama-server` 或 `mlx-server` Runtime，執行時才與選定模型動態組合。
 - 內建 256K Context 的一般、KV Cache Q8、KV Cache Q4、強制關閉思考、MTP 與 DFlash 啟動 Profile；Apple Silicon 另有原生 MLX DFlash 1／2 與 MLX MTP Profile。
+- Linux Vulkan 啟動設定支援 Inkling-2-Mini 的 DSpark，以及 Qwen3.8-27B 的 DSpine。[主模型與草稿配對表](#dspark-與-dspine)
 - 可啟動、停止並查看目前模型 Runtime 的 PID、URL 與最近 128 KiB 日誌。
 - 按下「載入並啟動」會立即顯示模型載入提示，提醒大型模型可能需要轉換並耐心等候；Runtime 執行後可進行單次測試、重複 3 次測試或至少 500 個輸出 Token 的長輸出測試。重複測試會顯示平均值與中位數，所有模式都會列出 Token、生成速度、測試時間與明確失敗原因。
 - 效能校準可複選 GGUF／MLX 模型，自動選擇適用的 Server，顯示逐項測試進度、結果與建議配置；另可選用啟動前的記憶體壓力保護。
@@ -154,6 +155,15 @@ llama-server \
 內建 Profile 的 Context Size 均為 256K（`262144`）。Profile 可直接選擇 KV Cache Q8 或 Q4；執行狀態頁的獨立 Switch 決定本次啟動是否套用，關閉時維持未量化，llama-server 開啟時會轉成 `--cache-type-k` 與 `--cache-type-v`。DFlash 與 KV Cache 量化互斥，介面與後端都會阻止兩者同時啟用。「強制關閉思考」同時設定 `--reasoning off`、`--reasoning-budget 0` 與 `--jinja`；MTP 使用主模型內建的 MTP heads，不需要 Draft GGUF。DFlash 預設關閉；勾選後才會把配對的 Draft 與 Target 動態組合，llama-server 會加入 `--model-draft` 與 `--spec-type draft-dflash`。若 Draft 不存在，畫面會取消勾選並提示前往「模型下載」；啟動時後端仍會再次驗證路徑與架構。參數格式以 [llama-server 選項](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)與 [llama.cpp speculative decoding 說明](https://github.com/ggml-org/llama.cpp/blob/master/docs/speculative.md)為準。
 
 MMap 位於執行狀態頁的「進階設定」泡泡，是獨立且預設關閉的低記憶體開關，同時支援 `llama-server` 與 Apple Silicon 的 `mlx-server`。llama-server 開啟時使用 `--load-mode mmap`，mlx-server 則將可直接映射的 safetensors 或 GGUF 權重包裝成檔案頁面；後端會先移除 Profile 中衝突的舊參數，確保 Switch 與實際行為一致。啟動參數可選擇自動或 4、8、16、24、32、48、64、96、128 GB 的 MMap 記憶體保留目標。llama-server 會透過 `--fit-target` 自動配置 GPU Layers；mlx-server 會把實體記憶體扣除保留目標後的空間作為 MLX 配置目標。此數值不是 Runtime 的硬性使用上限。MMap 可讓作業系統按需從磁碟載入模型頁面，但模型大幅超過實體記憶體時，首 Token 與生成速度仍會受儲存裝置及分頁頻率影響。
+
+### DSpark 與 DSpine
+
+下列兩組 GGUF 配對已在 Radeon 8060S 上透過 Tanpopo 完成推論驗證。先安裝對應的 `llama-server` 引擎與草稿，再於執行狀態頁選取配對的主模型和啟動設定。
+
+| 推測解碼模式 | 已驗證的主模型 | 草稿與啟用方式 |
+| --- | --- | --- |
+| **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | 原版 Q8_0 草稿按接受率調整，每輪提出 2–7 個 token。Release 提供 Vulkan 引擎及選用的實驗性跨層草稿差異檔。[安裝 DSpark](scripts/inkling-runtime/README.md) |
+| **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | 依指南從原始碼建置 DSpine 引擎並轉換騰訊的配對草稿。站台使用 Q4_K_M 草稿，每輪最多提出 6 個 token。[建置與切換 DSpine](docs/DSPINE.md#重建與切換) |
 
 ## mlx-server Runtime
 

@@ -26,9 +26,10 @@ The disk-assisted launch profiles use a bounded weight cache for MLX and mmap wi
 - Pick popular GGUF or MLX models from a separate JSON catalog. Each format is grouped into 8B-class, 30B-class, and 70B-and-above tiers, with model names sorted alphabetically inside each tier. The quick picker fills in the Runtime, repository, revision, and GGUF filename without hard-coding model entries in JavaScript.
 - When the server supports byte ranges, download large files in 64 MiB segments with at most four workers; otherwise fall back to one stream. Completed queue entries are removed automatically. The desktop app can open the destination folder, while browser mode keeps that action disabled.
 - Save reusable launch profiles for context size, GPU layers, threads, KV cache, MTP, and DFlash. Apple Silicon includes native MLX DFlash and MLX MTP profiles.
+- Linux Vulkan launch profiles support DSpark for Inkling-2-Mini and DSpine for Qwen3.8-27B. [Target and draft pairings](#dspark-and-dspine)
 - Keep the independent DFlash and MMap switches in a compact Advanced settings popover so new options do not continuously lengthen the page.
 - Detect DFlash support and require a compatible Draft model before enabling it. The separate MMap switch supports both llama-server and Apple Silicon mlx-server, using file-backed paging to reduce model-loading memory pressure.
-- KV Cache, MMap, DFlash, and MTP are integrated end to end across feature defaults, launch profiles, runtime switches, compatibility preflight, runtime arguments, persisted state, and error reporting. Speculative decoding modes are mutually exclusive with one another and with KV Cache quantization.
+- KV Cache, MMap, DFlash, and MTP are integrated end to end across feature defaults, launch profiles, runtime switches, compatibility preflight, runtime arguments, persisted state, and error reporting. The built-in DFlash and MTP modes are mutually exclusive with one another and with KV Cache quantization.
 - Automatically discover and download a matching DFlash Draft from the same or a separate Hugging Face repository, verified through metadata and model configuration instead of a hard-coded model list.
 - Use an ephemeral local chat with Markdown, math rendering, and separated reasoning from API fields, `<think>` blocks, or `<|channel|>` thought channels. The reasoning panel opens by default while generation is active, shows animated dots, and collapses automatically when generation finishes; token counts and output tokens per second remain visible.
 - Starting a model immediately opens a loading notice explaining that large models may require conversion. Runtime testing supports one run, three repeated runs with average and median throughput, or a long-output run requiring at least 500 output tokens.
@@ -96,6 +97,15 @@ DFlash is off by default. Tanpopo inspects model architecture and pairing metada
 MMap is a separate switch in the runtime page's Advanced settings popover, is off by default, and supports both `llama-server` and Apple Silicon `mlx-server`. llama-server uses `--load-mode mmap`; mlx-server maps supported safetensors and directly usable GGUF weights as file-backed pages. Launch profiles can use Auto or a 4, 8, 16, 24, 32, 48, 64, 96, or 128 GB memory reserve target. llama-server uses `--fit-target` to configure GPU Layers, while mlx-server uses physical memory minus the reserve as its MLX allocation target. This value is not a hard runtime memory limit. First-token latency and generation speed still depend on storage performance and page pressure.
 
 Launch profiles select Q8 or Q4 KV Cache. A separate Advanced settings switch decides whether the selected format is used for the current launch; turning it off keeps the cache unquantized. Q4 saves more memory, while Q8 preserves more precision. KV Cache quantization and DFlash are mutually exclusive in both the UI and backend.
+
+#### DSpark and DSpine
+
+Both GGUF pairs below passed inference tests through Tanpopo on a Radeon 8060S. Install the corresponding `llama-server` engine and draft, then select the matching target model and launch profile on the runtime page.
+
+| Speculative decoding mode | Verified target | Draft and setup |
+| --- | --- | --- |
+| **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | The original Q8_0 draft proposes 2–7 tokens per round, depending on acceptance. The release provides the Vulkan engine and an optional patch for the experimental cross-layer draft. [Set up DSpark](scripts/inkling-runtime/README.md) |
+| **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | Build the DSpine engine from source and convert the matching Tencent draft. The verified profile uses a Q4_K_M draft and proposes up to 6 tokens per round. [Build and select DSpine](docs/DSPINE.md#重建與切換) |
 
 ### mlx-server
 

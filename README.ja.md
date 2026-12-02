@@ -24,9 +24,10 @@ DEMO：ノード、モデル、応答は模擬データです。推論性能や�
 - 外部 JSON カタログによる常用モデルのクイック選択。GGUF と MLX をそれぞれ 8B クラス、30B クラス、70B 以上に分類し、各グループ内ではモデル名のアルファベット順に表示します。Runtime、repository、revision、GGUF ファイル名を自動入力し、モデル情報は JavaScript に固定しません。
 - Server が Range をサポートする場合、大きなファイルを 64 MiB 単位、最大 4 Worker で並行ダウンロードし、非対応時は単一 Stream に自動で戻します。完了項目は自動的に消去されます。保存先を開く操作は Desktop App のみ有効で、Browser では無効です。
 - Context Size、GPU Layers、Threads、KV Cache、MTP、DFlash の起動プロファイルを保存。Apple Silicon では MLX DFlash と MLX MTP も利用できます。
+- Linux Vulkan の起動プロファイルで、Inkling-2-Mini の DSpark と Qwen3.8-27B の DSpine を利用できます。[主モデルとドラフトの組み合わせ](#dspark-と-dspine)
 - 独立した DFlash と MMap スイッチをコンパクトな「詳細設定」ポップオーバーにまとめ、項目が増えてもページが縦に伸び続けない構成。
 - DFlash の対応状況を検出し、有効化前に互換性のある Draft モデルの存在を確認。独立した MMap スイッチは llama-server と Apple Silicon mlx-server の両方に対応し、ファイルバックページでモデル読み込み時のメモリ負荷を抑えます。
-- KV Cache、MMap、DFlash、MTP は、機能既定値、起動 Profile、互換性事前検査、Runtime 引数、状態保存、エラー表示まで一貫して統合されています。推測デコード同士、および KV Cache 量子化との同時利用はできません。
+- KV Cache、MMap、DFlash、MTP は、機能既定値、起動 Profile、互換性事前検査、Runtime 引数、状態保存、エラー表示まで一貫して統合されています。組み込みの DFlash と MTP は排他で、どちらも KV Cache 量子化とは併用できません。
 - Hugging Face metadata とモデル設定を検証し、同一または別 repository の対応 DFlash Draft をモデル名の固定リストなしで自動検索・ダウンロード。
 - Markdown、数式、reasoning API フィールド、`<think>`、`<|channel|>` 思考チャンネルの分離表示に対応した一時的なローカルチャット。思考過程は生成中に既定で展開され、三点アニメーションを表示し、生成完了後に自動で折りたたまれます。Token 数と毎秒出力 Token 数も表示します。
 - モデルテストは単回、3 回反復、500 出力 Token 以上の長文テストに対応し、反復テストでは平均速度と中央値を表示します。
@@ -91,6 +92,15 @@ DFlash は既定でオフです。アーキテクチャとペア情報を検証�
 MMap は実行状態ページの「詳細設定」ポップオーバーにある独立したスイッチで、既定ではオフです。`llama-server` と Apple Silicon の `mlx-server` の両方に対応します。llama-server は `--load-mode mmap` を使用し、mlx-server は対応する safetensors と直接利用可能な GGUF ウェイトをファイルバックページとしてマッピングします。起動プロファイルでは、自動または 4、8、16、24、32、48、64、96、128 GB のメモリ予約目標を選択できます。llama-server は `--fit-target` で GPU Layers を構成し、mlx-server は物理メモリから予約目標を引いた値を MLX の割り当て目標にします。この値は Runtime の厳密なメモリ上限ではありません。最初の Token の待ち時間と生成速度はストレージ性能とページ負荷に左右されます。
 
 起動プロファイルでは KV Cache の Q8 または Q4 を選択でき、「詳細設定」の独立したスイッチで今回の起動に適用するかを決めます。スイッチをオフにすると量子化しません。Q4 はより省メモリで、Q8 はより高い精度を維持します。KV Cache 量子化と DFlash は UI とバックエンドの両方で排他的です。
+
+#### DSpark と DSpine
+
+以下の GGUF の組み合わせは、Radeon 8060S 上で Tanpopo 経由の推論を検証済みです。対応する `llama-server` エンジンとドラフトを用意し、実行状態ページで主モデルと起動プロファイルを選択します。
+
+| 推測デコード方式 | 検証済みの主モデル | ドラフトと導入手順 |
+| --- | --- | --- |
+| **DSpark** (`draft-dspark`) | Inkling-2-Mini `UD-Q4_K_XL` | 元の Q8_0 ドラフトは採用率に応じて 1 回に 2–7 トークンを提案します。リリースには Vulkan エンジンと、実験的な層間ドラフトを生成する差分ファイルがあります。[DSpark の導入](scripts/inkling-runtime/README.md) |
+| **DSpine** (`draft-dspine`) | Qwen3.8-27B `UD-Q4_K_M` | DSpine エンジンをソースからビルドし、対応する Tencent のドラフトを変換します。検証済みの設定では Q4_K_M ドラフトが 1 回に最大 6 トークンを提案します。[DSpine のビルドと切り替え](docs/DSPINE.md#重建與切換) |
 
 ### mlx-server
 
