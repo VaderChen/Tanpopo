@@ -2,7 +2,11 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[最新發行 · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
+[最新發行 · Tanpopo 1.26.1204 build 1535](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1204-build-1535)
+
+**Qwen4-35B-A3B 與內嵌 MTP**
+
+修正保存與還原 MTP 設定時，內嵌預測層仍被要求提供外部草稿檔的問題。Linux Vulkan 的 Qwen4-35B-A3B UD-Q4_K_M 可使用兩個模型分片及 F16 視覺投影。 [啟動設定與實測](docs/QWEN4-AMD.md)
 
 **Apple Silicon 新增 Swift MLX 實驗性推測解碼。** Inkling-2-Mini 可搭配原廠 DSpark 草稿，Qwen3-8B 與 Qwen3.8-27B 則各自搭配騰訊對應的 DSpine 草稿。本版一併提供 Radeon 8060S Vulkan 引擎與 Inkling 跨層草稿差異檔。[MLX 啟用方式](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 實測](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 

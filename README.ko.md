@@ -2,7 +2,11 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[최신 릴리스 · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
+[최신 릴리스 · Tanpopo 1.26.1204 build 1535](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1204-build-1535)
+
+**Qwen4-35B-A3B 및 내장 MTP**
+
+예측 레이어를 내장한 모델에서 MTP 설정을 저장하고 복원할 때 외부 초안 파일을 요구하던 문제를 수정했습니다. Linux Vulkan에서는 Qwen4-35B-A3B UD-Q4_K_M의 GGUF 분할 파일 두 개와 F16 비전 프로젝터를 사용할 수 있습니다. [설정 및 실측](docs/QWEN4-AMD.md)
 
 **Apple Silicon용 Swift MLX에 실험적인 추측 디코딩을 추가했습니다.** Inkling-2-Mini에는 공식 DSpark 초안을, Qwen3-8B와 Qwen3.8-27B에는 각 모델에 맞는 Tencent DSpine 초안을 지정하세요. Radeon 8060S용 Vulkan 엔진과 Inkling 계층 간 초안 차이 파일도 함께 제공합니다. [MLX 설정](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux 측정 결과](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 

@@ -2,7 +2,11 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[最新リリース · Tanpopo 1.26.1202 build 1103](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1202-build-1103)
+[最新リリース · Tanpopo 1.26.1204 build 1535](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1204-build-1535)
+
+**Qwen4-35B-A3B と内蔵 MTP**
+
+予測層を内蔵したモデルで MTP 設定を保存・復元する際、外部ドラフトが要求される問題を修正しました。Linux Vulkan では Qwen4-35B-A3B UD-Q4_K_M の GGUF 2 分割と F16 視覚プロジェクターを使用できます。 [設定と実測](docs/QWEN4-AMD.md)
 
 **Apple Silicon の Swift MLX に実験的な投機的デコードを追加しました。** Inkling-2-Mini には公式 DSpark ドラフトを、Qwen3-8B と Qwen3.8-27B にはそれぞれ対応する Tencent の DSpine ドラフトを指定します。Radeon 8060S 用 Vulkan エンジンと Inkling 層間ドラフトの差分も配布しています。[MLX の設定](docs/DSPINE.md#swift-mlx-實驗模式) · [Linux の実測結果](docs/INKLING2-MINI.md#dspark-草稿的跨層傳遞)
 

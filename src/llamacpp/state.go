@@ -194,11 +194,9 @@ func validateRuntimeState(state persistedRuntimeState) error {
 	if state.DesiredRunning && (state.Model == "" || state.StartupCommandID == "") {
 		return errors.New("執行狀態缺少模型或啟動參數 ID")
 	}
-	if state.DraftKind != "" && state.DraftModel == "" {
+	// MTP 可由主模型內嵌預測層提供，還原時 Start 會重新檢查模型。
+	if state.DraftKind == "dflash" && state.DraftModel == "" {
 		return errors.New("推測解碼狀態缺少 Draft 模型")
-	}
-	if state.DraftKind == "mtp" && state.Runtime != domain.RuntimeMLXServer {
-		return errors.New("MTP 狀態僅支援 mlx-server")
 	}
 	if state.KVCacheQuantization != domain.KVCacheQuantizationNone &&
 		state.KVCacheQuantization != domain.KVCacheQuantizationQ8 &&
