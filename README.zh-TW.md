@@ -2,7 +2,7 @@
 
 [English](README.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-[最新發行 · Tanpopo 1.26.1204 build 1535](https://github.com/VaderChen/Tanpopo/releases/tag/v1.26.1204-build-1535)
+[Latest Release](https://github.com/VaderChen/Tanpopo/releases/latest)
 
 **Qwen4-35B-A3B 與內嵌 MTP**
 
