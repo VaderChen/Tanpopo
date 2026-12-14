@@ -193,7 +193,7 @@ actor MLXRuntime {
                 case .text, .auto:
                     container = try await LLMModelFactory.shared.loadContainer(
                         from: modelDirectory,
-                        using: #huggingFaceTokenizerLoader()
+                        using: TextTokenizerLoader()
                     )
                 case .vision:
                     container = try await VLMModelFactory.shared.loadContainer(
@@ -480,7 +480,7 @@ actor MLXRuntime {
         var additionalContextValues: [String: any Sendable] = [:]
         if let thinkingEnabled = configuration.thinkingEnabled {
             additionalContextValues["enable_thinking"] = thinkingEnabled
-            additionalContextValues["reasoning_effort"] = "low"
+            if thinkingEnabled { additionalContextValues["reasoning_effort"] = "low" }
         }
         if let toolChoice = options.toolChoice {
             additionalContextValues["tool_choice"] = toolChoice.templateValue
@@ -747,6 +747,8 @@ actor MLXRuntime {
             || object["mm_projector_type"] != nil
             || object["image_token_index"] != nil
         let modelType = object["model_type"] as? String ?? ""
+        // The Qwen4 MLX checkpoint also ships a vision processor. Only its text tower is registered here.
+        if modelType == "qwen4_moe" || modelType == "qwen4_moe_text" { return .text }
         if VLMTypeRegistry.processorsUsingModelConfig[modelType] != nil { return .vision }
         let architectures = object["architectures"] as? [String] ?? []
         let signature = ([modelType] + architectures).joined(separator: " ").lowercased()
@@ -765,5 +767,32 @@ actor MLXRuntime {
                 atPath: directory.appendingPathComponent(filename).path)
         }
         return hasVisionProcessor ? .vision : .text
+    }
+}
+
+/// swift-jinja reserves "call". Rename only the conflicting loop variable in
+/// the Qwen4 compatibility template, leaving model files and prompt text intact.
+private struct TextTokenizerLoader: MLXLMCommon.TokenizerLoader {
+    func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
+        let templateURL = directory.appendingPathComponent("chat_template.jinja")
+        guard let template = try? String(contentsOf: templateURL, encoding: .utf8),
+            template.contains("for call in message.get('tool_calls')"),
+            let config = try JSONSerialization.jsonObject(
+                with: Data(contentsOf: directory.appendingPathComponent("config.json"))
+            ) as? [String: Any], config["model_type"] as? String == "qwen4_moe"
+        else {
+            return try await (#huggingFaceTokenizerLoader()).load(from: directory)
+        }
+        let data = try Data(contentsOf: directory.appendingPathComponent("tokenizer_config.json"))
+        guard var tokenizer = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw MLXGGUFLoaderError.invalidText
+        }
+        tokenizer["chat_template"] = template
+            .replacingOccurrences(of: "for call in message.get('tool_calls')", with: "for tool_entry in message.get('tool_calls')")
+            .replacingOccurrences(of: "if call is mapping and call.get", with: "if tool_entry is mapping and tool_entry.get")
+            .replacingOccurrences(of: "[call.id | string]", with: "[tool_entry.id | string]")
+        return try MLXGGUFEmbeddedAssets.tokenizer(
+            tokenizerData: Data(contentsOf: directory.appendingPathComponent("tokenizer.json")),
+            tokenizerConfigurationData: JSONSerialization.data(withJSONObject: tokenizer))
     }
 }

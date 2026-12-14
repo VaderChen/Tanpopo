@@ -26,7 +26,7 @@ func collectPlatform(ctx context.Context) Snapshot {
 		CPU: collectDarwinCPU(ctx),
 		GPU: collectDarwinGPU(ctx),
 	}
-	snapshot.Memory, snapshot.MemoryAvailableBytes = collectDarwinMemory(ctx)
+	snapshot.Memory, snapshot.MemoryAvailableBytes, snapshot.DiskAvailableBytes = collectDarwinMemory(ctx)
 	return snapshot
 }
 
@@ -108,22 +108,22 @@ func collectDarwinGPU(ctx context.Context) Metric {
 	return Metric{Percent: percent, Available: true, Device: device}
 }
 
-func collectDarwinMemory(ctx context.Context) (Metric, uint64) {
+func collectDarwinMemory(ctx context.Context) (Metric, uint64, uint64) {
 	totalOutput, err := runCommand(ctx, "/usr/sbin/sysctl", "-n", "hw.memsize")
 	if err != nil {
-		return Metric{}, 0
+		return Metric{}, 0, 0
 	}
 	total, err := strconv.ParseUint(strings.TrimSpace(string(totalOutput)), 10, 64)
 	if err != nil || total == 0 {
-		return Metric{}, 0
+		return Metric{}, 0, 0
 	}
 	vmOutput, err := runCommand(ctx, "/usr/bin/vm_stat")
 	if err != nil {
-		return Metric{}, 0
+		return Metric{}, 0, 0
 	}
 	stats, ok := parseVMStat(string(vmOutput))
 	if !ok {
-		return Metric{}, 0
+		return Metric{}, 0, 0
 	}
 	// 與 Stats 的實體 RAM 使用口徑一致：扣除檔案快取與可清除頁面，
 	// 保留 wired 與壓縮器實際佔用量；不可使用壓縮前的邏輯頁數。
@@ -135,9 +135,15 @@ func collectDarwinMemory(ctx context.Context) (Metric, uint64) {
 	// 啟動前保護繼續只採用 free + speculative，不因顯示公式改變而放寬預算。
 	available := (float64(stats.free) + float64(stats.speculative)) * float64(stats.pageSize)
 	if used < 0 || used > float64(total) || available > float64(total) {
-		return Metric{}, 0
+		return Metric{}, 0, 0
 	}
-	return Metric{Percent: used / float64(total) * 100, Available: true}, uint64(available)
+	// 分頁模式只在正常壓力時估算可回收檔案快取。上限為 inactive 頁數，避免重複計算 speculative。
+	disk := uint64(available)
+	if stats.fileBacked > stats.speculative && darwinSysctl(ctx, "kern.memorystatus_vm_pressure_level") == "1" {
+		pages := min(stats.inactive, stats.fileBacked-stats.speculative)
+		disk += min(pages, (total-disk)/stats.pageSize) * stats.pageSize
+	}
+	return Metric{Percent: used / float64(total) * 100, Available: true}, uint64(available), disk
 }
 
 type darwinVMStats struct {

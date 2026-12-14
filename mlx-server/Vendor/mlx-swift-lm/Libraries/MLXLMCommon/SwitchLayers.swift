@@ -2,6 +2,13 @@ import Foundation
 import MLX
 import MLXNN
 
+/// Optional row-streaming projection for routed, file-backed experts.
+public protocol DiskExpertProjection: Module {
+    var inferenceOverride: ((MLXArray, MLXArray, Bool) -> MLXArray)? { get set }
+}
+
+extension SwitchLinear: DiskExpertProjection {}
+
 // Port of https://github.com/ml-explore/mlx-examples/blob/main/llms/mlx_lm/models/switch_layers.py
 
 public let compiledSiluProduct: @Sendable (MLXArray, MLXArray) -> MLXArray = compile(

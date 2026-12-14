@@ -30,7 +30,14 @@ func (m *Manager) applyMemoryPressureProtectionLocked(
 	if m.memorySnapshotProvider == nil {
 		return command, draftModel, dflashEnabled, result, nil
 	}
+	enabled, cacheMB, err := diskOffloadMode(command)
+	if err != nil {
+		return command, draftModel, dflashEnabled, result, err
+	}
 	snapshot := m.memorySnapshotProvider()
+	if enabled && snapshot.DiskAvailableBytes > snapshot.AvailableBytes {
+		snapshot.AvailableBytes = min(snapshot.TotalBytes, snapshot.DiskAvailableBytes)
+	}
 	if snapshot.TotalBytes == 0 || snapshot.AvailableBytes == 0 {
 		return command, draftModel, dflashEnabled, result, nil
 	}
@@ -43,9 +50,7 @@ func (m *Manager) applyMemoryPressureProtectionLocked(
 		)
 	}
 	budgetBytes := snapshot.AvailableBytes - reserveBytes
-	if enabled, cacheMB, err := diskOffloadMode(command); err != nil {
-		return command, draftModel, dflashEnabled, result, err
-	} else if enabled {
+	if enabled {
 		minimum := uint64(cacheMB)*1024*1024 + gibibyte
 		if minimum > budgetBytes {
 			return command, draftModel, dflashEnabled, result, fmt.Errorf("磁碟快取與運算預留需要 %s，可用預算僅 %s", formatMemoryBytes(minimum), formatMemoryBytes(budgetBytes))

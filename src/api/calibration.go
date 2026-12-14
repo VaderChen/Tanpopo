@@ -225,6 +225,14 @@ func performanceCalibrationCandidates(info systemmetrics.SystemInfo, command dom
 		if current <= 0 {
 			current = 512
 		}
+		if command.ID == "strata-mlx" {
+			return uniqueCalibrationCandidates([]calibrationCandidate{
+				{Label: "目前設定", Tuning: domain.PerformanceTuning{PrefillStepSize: current}},
+				{Label: "Prefill 16", Tuning: domain.PerformanceTuning{PrefillStepSize: 16}},
+				{Label: "Prefill 64", Tuning: domain.PerformanceTuning{PrefillStepSize: 64}},
+				{Label: "Prefill 128", Tuning: domain.PerformanceTuning{PrefillStepSize: 128}},
+			})[:3]
+		}
 		return uniqueCalibrationCandidates([]calibrationCandidate{
 			{Label: "目前設定", Tuning: domain.PerformanceTuning{PrefillStepSize: current}},
 			{Label: "Prefill 256", Tuning: domain.PerformanceTuning{PrefillStepSize: 256}},
@@ -242,6 +250,14 @@ func performanceCalibrationCandidates(info systemmetrics.SystemInfo, command dom
 	}
 	currentBatch := managedArgumentInteger(command.ExtraArgs, "--batch-size")
 	currentUBatch := managedArgumentInteger(command.ExtraArgs, "--ubatch-size")
+	if command.ID == "strata-qwen4" || command.ID == "strata-inkling" {
+		return uniqueCalibrationCandidates([]calibrationCandidate{
+			{Label: "目前設定", Tuning: domain.PerformanceTuning{Threads: command.Threads, BatchSize: currentBatch, UBatchSize: currentUBatch}},
+			{Label: "Batch 128", Tuning: domain.PerformanceTuning{Threads: min(4, logicalCores), BatchSize: 128, UBatchSize: 64}},
+			{Label: "Batch 256", Tuning: domain.PerformanceTuning{Threads: min(6, logicalCores), BatchSize: 256, UBatchSize: 128}},
+			{Label: "Batch 64", Tuning: domain.PerformanceTuning{Threads: min(4, logicalCores), BatchSize: 64, UBatchSize: 32}},
+		})[:3]
+	}
 	return uniqueCalibrationCandidates([]calibrationCandidate{
 		{Label: "目前設定", Tuning: domain.PerformanceTuning{Threads: command.Threads, BatchSize: currentBatch, UBatchSize: currentUBatch}},
 		{Label: "實體核心／Batch 512", Tuning: domain.PerformanceTuning{Threads: physicalCores, BatchSize: 512, UBatchSize: 128}},

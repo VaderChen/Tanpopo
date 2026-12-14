@@ -18,6 +18,8 @@
   });
   const state = {
     unavailableReasons: {},
+    preferredCommands: {},
+    modelRequest: 0,
     settings: null,
     models: [],
     mainModels: [],
@@ -79,11 +81,15 @@
     return model?.format === "gguf" || String(model?.path || "").startsWith("gguf:");
   }
 
+  function prefersPagedKV(command) {
+    return ["strata-qwen4", "strata-inkling"].includes(command?.id) && command.kv_cache_quantization === "q8";
+  }
+
   function applyModelFeatureDefaults() {
     const model = selectedModel();
     const isMLX = selectedRuntime() === MLX_RUNTIME;
     const isGGUF = isMLXGGUFModel(model);
-    const kvEnabled = Boolean(model && state.settings?.default_kv_cache_quantization_enabled);
+    const kvEnabled = Boolean(model && (prefersPagedKV(selectedCommand()) || state.settings?.default_kv_cache_quantization_enabled));
     byId("fastGGUFToggle").checked = Boolean(
       model && isMLX && isGGUF && state.settings?.default_fast_gguf_enabled !== false
     );
@@ -290,7 +296,23 @@
     state.settings = await api("/api/settings");
   }
 
+  function selectModelCommand() {
+    if (state.runtime?.running || state.calibrating) return;
+    const runtime = byId("runtimeSelect").value;
+    const variant = variants.isVariant(runtime) ? runtime : "";
+    const preferred = state.preferredCommands[selectedModel()?.path]?.[variant];
+    const fallback = variant || (runtime === MLX_RUNTIME ? "mlx-default" : "default");
+    const available = state.commands.filter((command) =>
+      variants.optionValue(command) === runtime && !state.unavailableReasons[command.id]);
+    const choice = available.find((command) => command.id === preferred)
+      || available.find((command) => command.id === fallback)
+      || available.find((command) => !command.draft_model && !command.extra_args?.length);
+    byId("commandSelect").value = choice?.id || "";
+    variants.updateLabel(byId("runtimeSelect"), choice);
+  }
+
   async function loadModels(preserveSelection = true) {
+    const request = ++state.modelRequest;
     const runtimeName = selectedRuntime();
     // Runtime 一確定就先更新專用欄位，避免等待模型掃描期間短暫顯示錯誤控制項。
     updateRuntimeSpecificFields();
@@ -303,6 +325,8 @@
         ? api(`/api/models?runtime=${encodeURIComponent(runtimeName)}&role=draft`)
         : Promise.resolve({ models: [] })
     ]);
+    if (request !== state.modelRequest || runtimeName !== selectedRuntime()) return;
+    state.preferredCommands = payload.preferred_commands || {};
     state.models = payload.models || [];
     state.mmprojModels = state.models.filter(isMMProjModel).sort(compareModelsByDisplayName);
     state.draftModels = runtimeName === LLAMA_RUNTIME
@@ -387,7 +411,13 @@
     byId("modelFieldLabel").textContent = isMLX
       ? "選擇 mlx-server 的 MLX 或 GGUF 模型"
       : "選擇 llama-server 支援的 GGUF 模型";
-    if (!preserveSelection && !state.runtime?.running) {
+    if (!state.runtime?.running && (!preserveSelection || previousModel !== modelSelect.value)) {
+      if (!state.selectionTouched && state.mainModels.some((model) => model.path === state.runtime?.model)) {
+        modelSelect.value = state.runtime.model;
+        selectMatchedMMProj(true);
+      }
+      state.selectionTouched = true;
+      selectModelCommand();
       applyModelFeatureDefaults();
     }
     updateRuntimeSpecificFields();
@@ -578,9 +608,12 @@
     const meta = byId("mmapMeta");
     const description = t("將模型權重映射為可回收的檔案頁面，降低載入時的記憶體壓力；執行中用量不一定下降。");
     const describe = (statusText) => `${description} ${t(statusText)}`;
+    const args = selectedCommand()?.extra_args || [];
+    const diskMode = args.includes("--tanpopo-disk-offload");
+    const explicitCPU = diskMode && args.some((arg) => ["--cpu-moe", "-cmoe"].includes(arg));
     const reserveGB = Number(status?.running
       ? status.mmap_reserve_gb
-      : selectedCommand()?.mmap_reserve_gb) || 0;
+      : explicitCPU ? 0 : selectedCommand()?.mmap_reserve_gb) || 0;
     const reserveText = reserveGB > 0 ? ` ${t("記憶體保留目標")}：${reserveGB} GB。` : "";
     const running = Boolean(status?.running);
     if (running) {
@@ -599,6 +632,12 @@
       return;
     }
 
+    if (diskMode) {
+      toggle.checked = true;
+      toggle.disabled = true;
+      meta.textContent = describe("磁碟分頁會自動啟用 MMap。") + reserveText;
+      return;
+    }
     toggle.disabled = false;
     meta.textContent = describe(toggle.checked
       ? "已開啟；速度會受儲存裝置及分頁壓力影響。"
@@ -752,10 +791,10 @@
       renderMMProjMeta();
     }
     const modelReady = selectedModel() !== null;
-    const commandReady = byId("commandSelect").options.length > 0;
+    const commandReady = Boolean(selectedCommand());
     byId("runtimeSelect").disabled = state.calibrating || running;
-    byId("commandSelect").disabled = state.calibrating || running || !commandReady;
-    byId("modelSelect").disabled = state.calibrating || running || !commandReady || !state.mainModels.length;
+    byId("commandSelect").disabled = state.calibrating || running || !byId("commandSelect").options.length;
+    byId("modelSelect").disabled = state.calibrating || running || !state.mainModels.length;
     byId("mmprojSelect").disabled = state.calibrating || running
       || (selectedRuntime() === MLX_RUNTIME && !isMLXGGUFModel(selectedModel()))
       || !state.mmprojModels.length;
@@ -1270,7 +1309,7 @@
     const catalogues = await Promise.all(runtimes.map(async (runtimeName) => {
       try {
         const payload = await api(`/api/models?runtime=${encodeURIComponent(runtimeName)}`);
-        return { runtime: runtimeName, models: payload.models || [] };
+        return { runtime: runtimeName, models: payload.models || [], preferred: payload.preferred_commands || {} };
       } catch (error) {
         return { runtime: runtimeName, models: [], error: error.message };
       }
@@ -1282,7 +1321,10 @@
         if (isMMProjModel(model) || isDFlashDraftModel(model) || isMTPDraftModel(model)) continue;
         const key = calibrationModelKey(model, catalogue.runtime);
         if (!grouped.has(key)) grouped.set(key, []);
-        grouped.get(key).push({ ...model, calibration_key: key, calibration_runtime: catalogue.runtime });
+        const variant = commands.find((command) => command.id === preferredID && command.runtime === catalogue.runtime)?.runtime_variant || "";
+        const fallback = variant || (catalogue.runtime === MLX_RUNTIME ? "mlx-default" : "default");
+        const commandID = catalogue.preferred[model.path]?.[variant] || fallback;
+        grouped.get(key).push({ ...model, calibration_key: key, calibration_runtime: catalogue.runtime, commandID });
       }
     }
     const models = Array.from(grouped.values()).map((variants) => {
@@ -1291,9 +1333,9 @@
       const candidates = variants.slice().sort((left, right) => Number(right.calibration_runtime === LLAMA_RUNTIME) - Number(left.calibration_runtime === LLAMA_RUNTIME));
       const picked = loaded || candidates.find((model) => !model.runtime_untested
         && !(model.fast_gguf_fallback && model.calibration_runtime === LLAMA_RUNTIME)
-        && calibrationCommandForRuntime(commands, model.calibration_runtime, preferredID)) || candidates[0];
+        && calibrationCommandForRuntime(commands, model.calibration_runtime, model.commandID)) || candidates[0];
       const command = loaded ? commands.find((item) => item.id === current.startup_command_id)
-        : !picked.runtime_untested ? calibrationCommandForRuntime(commands, picked.calibration_runtime, preferredID) : null;
+        : !picked.runtime_untested ? calibrationCommandForRuntime(commands, picked.calibration_runtime, picked.commandID) : null;
       return { ...picked, calibration_command: command || null };
     }).sort(compareModelsByDisplayName);
     return { models, catalogues };
@@ -1396,7 +1438,7 @@
       dflash_enabled: sameModel && Boolean(original.dflash_enabled), mmap_enabled: Boolean(defaults.mmap_enabled),
       fast_gguf_enabled: command.runtime === MLX_RUNTIME && isMLXGGUFModel(model)
         && (sameModel ? Boolean(original.fast_gguf) : Boolean(model.fast_gguf_fallback || defaults.fast_gguf)),
-      kv_cache_quantization_enabled: Boolean(defaults.kv_cache_quantization) && Boolean(command.kv_cache_quantization),
+      kv_cache_quantization_enabled: (!sameModel && prefersPagedKV(command)) || (Boolean(defaults.kv_cache_quantization) && Boolean(command.kv_cache_quantization)),
       skip_gguf_conversion_cache: sameModel && Boolean(original.skip_gguf_conversion_cache),
       startup_command_id: command.id
     };
@@ -1552,6 +1594,7 @@
       window.clearInterval(timer);
       state.calibrating = false;
       await loadRuntime().catch(() => {});
+      if (session.jobs.some((job) => job.saved)) await loadModels(true).catch((error) => showMessage(error.message, "error"));
       renderRuntime(state.runtime);
       renderCalibrationProgress();
       renderCalibrationResults();
@@ -1792,7 +1835,7 @@
   byId("commandSelect").addEventListener("change", () => {
     state.selectionTouched = true;
     variants.updateLabel(byId("runtimeSelect"), selectedCommand());
-    loadModels(false).catch((error) => showMessage(error.message, "error"));
+    renderRuntime(state.runtime);
   });
   byId("runtimeSelect").addEventListener("change", () => {
     state.selectionTouched = true;
@@ -1802,6 +1845,7 @@
   });
   byId("modelSelect").addEventListener("change", () => {
     state.selectionTouched = true;
+    selectModelCommand();
     selectMatchedMMProj(true);
     applyModelFeatureDefaults();
     renderModelMeta();

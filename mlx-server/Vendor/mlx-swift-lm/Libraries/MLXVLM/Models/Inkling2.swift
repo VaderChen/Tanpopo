@@ -869,7 +869,11 @@ private final class Inkling2DecodeMasks {
 // MARK: - Mixture of experts
 
 /// One projection of all experts, quantized in the checkpoint's own format.
-private final class Inkling2ExpertProjection: Module {
+private final class Inkling2ExpertProjection: Module, Quantized, DiskExpertProjection {
+    var groupSize: Int { format.groupSize }
+    var bits: Int { format.bits }
+    var mode: QuantizationMode { format.mode }
+    var inferenceOverride: ((MLXArray, MLXArray, Bool) -> MLXArray)?
     @ParameterInfo var weight: MLXArray
     @ParameterInfo var scales: MLXArray
     @ParameterInfo var biases: MLXArray?
@@ -897,7 +901,8 @@ private final class Inkling2ExpertProjection: Module {
     }
 
     func callAsFunction(_ x: MLXArray, _ indices: MLXArray, sorted: Bool) -> MLXArray {
-        let output = gatherQuantizedMM(
+        // Apply the per-expert NVFP4 scale after either projection, with the original indices.
+        let output = inferenceOverride?(x, indices, sorted) ?? gatherQuantizedMM(
             x, weight, scales: scales, biases: biases, rhsIndices: indices, transpose: true,
             groupSize: format.groupSize, bits: format.bits, mode: format.mode,
             sortedIndices: sorted)

@@ -21,7 +21,7 @@ type fileData struct {
 }
 
 const (
-	currentFileVersion = 18
+	currentFileVersion = 19
 	defaultContextSize = 256 * 1024
 )
 
@@ -204,6 +204,26 @@ func builtinCommands(fallback domain.StartupCommand, now time.Time) []domain.Sta
 			ServerHost: base.ServerHost, ServerPort: base.ServerPort, ContextSize: 8192, GPULayers: -1,
 			ExtraArgs: []string{"--parallel", "1", "--batch-size", "128", "--ubatch-size", "64", "--jinja"},
 			CreatedAt: now, UpdatedAt: now,
+		},
+		{
+			ID: "strata-mlx", Name: "Strata 規劃 · MLX 磁碟分頁（4K）", Runtime: domain.RuntimeMLXServer,
+			ServerHost: base.ServerHost, ServerPort: base.ServerPort, ContextSize: 4096, GPULayers: -1,
+			ExtraArgs: []string{"--disk-cache-mb", "1024", "--disk-tile-mb", "16", "--prefill-step-size", "64"},
+			CreatedAt: now, UpdatedAt: now,
+		},
+		{
+			ID: "strata-qwen4", Name: "Strata 規劃 · Qwen4 GGUF（4K）", Runtime: domain.RuntimeLlamaServer,
+			ServerHost: base.ServerHost, ServerPort: base.ServerPort, ContextSize: 4096, GPULayers: -1, MMapReserveGB: 4,
+			KVCacheQuantization: domain.KVCacheQuantizationQ8,
+			ExtraArgs:           []string{"--tanpopo-disk-offload", "--no-repack", "--cpu-moe", "--parallel", "1", "--batch-size", "128", "--ubatch-size", "64", "--jinja"},
+			CreatedAt:           now, UpdatedAt: now,
+		},
+		{
+			ID: "strata-inkling", Name: "Strata 規劃 · Inkling GGUF（4K）", Runtime: domain.RuntimeLlamaServer,
+			ServerHost: base.ServerHost, ServerPort: base.ServerPort, ContextSize: 4096, GPULayers: -1, MMapReserveGB: 4,
+			KVCacheQuantization: domain.KVCacheQuantizationQ8,
+			ExtraArgs:           []string{"--tanpopo-disk-offload", "--no-repack", "--cpu-moe", "--parallel", "1", "--batch-size", "128", "--ubatch-size", "64", "--jinja"},
+			CreatedAt:           now, UpdatedAt: now,
 		},
 		{
 			ID: "mlx-disk-offload", Name: "MLX 磁碟輔助（1 GiB 快取，8K）", Runtime: domain.RuntimeMLXServer,

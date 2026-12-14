@@ -3,6 +3,8 @@ import Cmlx
 import MLX
 import MLXNN
 import MLXLMCommon
+import MLXLLM
+import MLXVLM
 import MLXDistributedBridge
 
 /// 與架構名稱無關的檔案權重執行器。權重快取、常駐參數與運算暫存分開計算。
@@ -49,17 +51,23 @@ final class DiskOffloadSession: @unchecked Sendable {
     func install(on model: Module) throws {
         try execution.withLock {
             let parameters = model.parameters().flattened()
+            // Inkling 的融合卷積與迴圈閘門會直接讀取 dense weight。保留每步必用的
+            // 主幹，只分頁稀疏專家與 Qwen4 PLE，避免 dense 掃描逐出熱門專家。
+            let sparsePaging = model is Inkling2 || model is Qwen4ExpModel
             var managed = Set<String>()
             var updates: [(String, Module)] = []
-            var switches: [(SwitchLinear, DiskWeightSource)] = []
+            var switches: [(any DiskExpertProjection, DiskWeightSource)] = []
             for (path, module) in model.leafModules().flattened().sorted(by: { $0.0 < $1.0 }) {
+                if sparsePaging && !(module is any DiskExpertProjection) && !path.contains(".ngram_embedding.") {
+                    continue
+                }
                 let supported = type(of: module) == Linear.self || type(of: module) == QuantizedLinear.self
                     || type(of: module) == Embedding.self || type(of: module) == QuantizedEmbedding.self
-                    || type(of: module) == SwitchLinear.self || type(of: module) == QuantizedSwitchLinear.self
+                    || module is any DiskExpertProjection
                 guard supported else { continue }
                 let values = Dictionary(uniqueKeysWithValues: module.parameters().flattened())
                 let tensors = values.filter { ["weight", "scales", "biases"].contains($0.key) }
-                guard let weight = tensors["weight"], weight.ndim == (module is SwitchLinear ? 3 : 2),
+                guard let weight = tensors["weight"], weight.ndim == (module is any DiskExpertProjection ? 3 : 2),
                     tensors.values.allSatisfy({ $0.shape.allSatisfy({ $0 > 0 }) }),
                     tensors.values.allSatisfy({ tanpopo_disk_is_file_tensor($0.ctx) }) else { continue }
                 let rows = weight.size / weight.dim(-1)
@@ -80,7 +88,7 @@ final class DiskOffloadSession: @unchecked Sendable {
                     updates.append((path, try DiskQuantizedEmbedding(original: layer, source: source, session: self)))
                 case let layer as Embedding:
                     updates.append((path, try DiskEmbedding(original: layer, source: source, session: self)))
-                case let layer as SwitchLinear:
+                case let layer as any DiskExpertProjection:
                     switches.append((layer, source))
                 default: break
                 }
@@ -100,7 +108,25 @@ final class DiskOffloadSession: @unchecked Sendable {
                 let largest = resident.sorted { $0.1.nbytes > $1.1.nbytes }.prefix(3).map(\.0).joined(separator: ", ")
                 throw DiskOffloadError.invalid("未能分塊的常駐參數超出預算：\(largest)。請使用可直接按列讀取的 safetensors／Fast GGUF；不會回退成全量載入。")
             }
-            try model.update(modules: ModuleChildren.unflattened(updates), verify: [.all])
+            if model is Qwen4ExpModel {
+                // PLE 只出現在部分層。從分片容器更新，避免 MLXNN 將稀疏的 layers 陣列
+                // 當成整組模組替換（第一層沒有 PLE）。
+                let containers = model.namedModules().filter { $0.0.hasSuffix(".ngram_embedding") }
+                var replaced = 0
+                for (path, container) in containers {
+                    let prefix = path + "."
+                    let shards = updates.filter { $0.0.hasPrefix(prefix) }
+                        .map { (String($0.0.dropFirst(prefix.count)), $0.1) }
+                    guard !shards.isEmpty else { continue }
+                    try container.update(modules: ModuleChildren.unflattened(shards), verify: [.all])
+                    replaced += shards.count
+                }
+                guard replaced == updates.count else {
+                    throw DiskOffloadError.invalid("Qwen4 PLE 分片無法配對。")
+                }
+            } else {
+                try model.update(modules: ModuleChildren.unflattened(updates), verify: [.all])
+            }
             for (layer, source) in switches {
                 let bias = layer.parameters().flattened().first { $0.0 == "bias" }?.1
                 try layer.update(parameters: ModuleParameters.unflattened(try source.guarded()), verify: [.noUnusedKeys])
@@ -122,6 +148,7 @@ final class DiskOffloadSession: @unchecked Sendable {
         execution.withLock {
             do { return try withError(operation) }
             catch {
+                fputs("TANPOPO_DISK_ERROR \(error.localizedDescription)\n", stderr)
                 tanpopo_distributed_raise("磁碟輔助推論失敗：\(error.localizedDescription)")
                 return MLXArray.zeros([1])
             }
@@ -209,12 +236,38 @@ final class DiskOffloadSession: @unchecked Sendable {
         let groups = Dictionary(grouping: ids.indices, by: { ids[$0] })
         var outputGroups: [MLXArray] = []
         var order: [Int32] = []
-        for expert in groups.keys.sorted() {
-            let positions = groups[expert]!
-            let selected = expanded[MLXArray(positions.map(Int32.init))]
-            let output = try linear(selected, source: source, expert: Int(expert), bias: bias.map { $0[Int(expert)] })
-            outputGroups.append(output)
-            order.append(contentsOf: positions.map(Int32.init))
+        // One bounded MLX graph per group of selected experts. The file loads
+        // and matrix products complete together before the tiles are unpinned.
+        let keys = groups.keys.sorted()
+        let expertBytes = source.outputRows * source.rowBytes
+        let batch = min(32, tileBytes / expertBytes)
+        if batch > 1, let q = source.quantization {
+            for start in stride(from: 0, to: keys.count, by: batch) {
+                var pinned: [String] = []
+                defer { for key in pinned { cache.release(key) } }
+                let first = outputGroups.count
+                for expert in keys[start..<min(start + batch, keys.count)] {
+                    let positions = groups[expert]!.map(Int32.init)
+                    let tile = try cache.acquire(source, start: Int(expert) * source.outputRows,
+                        count: source.outputRows, deferred: true)
+                    pinned.append(tile.key)
+                    var out = quantizedMM(expanded[MLXArray(positions)], tile.values["weight"]!,
+                        scales: tile.values["scales"]!, biases: tile.values["biases"],
+                        transpose: true, groupSize: q.groupSize, bits: q.bits, mode: q.mode)
+                    if let bias { out = out + bias[Int(expert)] }
+                    outputGroups.append(out)
+                    order.append(contentsOf: positions)
+                }
+                eval(Array(outputGroups[first...]))
+            }
+        } else {
+            for expert in keys {
+                let positions = groups[expert]!
+                let selected = expanded[MLXArray(positions.map(Int32.init))]
+                let output = try linear(selected, source: source, expert: Int(expert), bias: bias.map { $0[Int(expert)] })
+                outputGroups.append(output)
+                order.append(contentsOf: positions.map(Int32.init))
+            }
         }
         let result = concatenated(outputGroups, axis: 0)[argSort(MLXArray(order))]
             .reshaped(indices.shape + [matrixRows, source.outputRows])
@@ -264,7 +317,7 @@ private final class DiskWeightSource: @unchecked Sendable {
         guard code == 0 else { throw DiskOffloadError.invalid(String(cString: tanpopo_distributed_error())) }
         return result
     }
-    func read(start: Int, count: Int) throws -> [String: MLXArray] {
+    func read(start: Int, count: Int, deferred: Bool) throws -> [String: MLXArray] {
         try withError {
             let values = try tensors.mapValues { source in
                 var context = mlx_array_new()
@@ -273,7 +326,7 @@ private final class DiskWeightSource: @unchecked Sendable {
                 guard code == 0 else { throw DiskOffloadError.invalid(String(cString: tanpopo_distributed_error())) }
                 return result
             }
-            eval(Array(values.values))
+            if !deferred { eval(Array(values.values)) }
             return values
         }
     }
@@ -282,13 +335,38 @@ private final class DiskWeightSource: @unchecked Sendable {
 /// 唯一的序列化 I/O 佇列；預取與一般讀取共用預算，正在計算的區塊不可逐出。
 private final class DiskTileCache: @unchecked Sendable {
     struct Tile { let key: String; let values: [String: MLXArray] }
-    private struct Entry { let tile: Tile; let bytes: Int; var used: UInt64; var pinned: Bool }
+    // Only evictable tiles are linked. A pinned entry stays in the dictionary
+    // until the last user releases it. All mutations run on queue.
+    private final class Entry {
+        let tile: Tile
+        let bytes: Int
+        var pins = 0
+        var reusedExpert = false
+        weak var previous: Entry?
+        var next: Entry?
+        init(tile: Tile, bytes: Int) { self.tile = tile; self.bytes = bytes }
+    }
+    private var oldest: Entry?
+    private var newest: Entry?
+    private func unlink(_ entry: Entry) {
+        if oldest === entry { oldest = entry.next }
+        if newest === entry { newest = entry.previous }
+        entry.previous?.next = entry.next
+        entry.next?.previous = entry.previous
+        entry.next = nil
+        entry.previous = nil
+    }
+    private func appendNewest(_ entry: Entry) {
+        entry.previous = newest
+        newest?.next = entry
+        newest = entry
+        if oldest == nil { oldest = entry }
+    }
     private let queue = DispatchQueue(label: "tanpopo.disk-weight-cache", qos: .userInitiated)
     private let limit: Int
     private var entries: [String: Entry] = [:]
     private var bytes = 0
     private var peak = 0
-    private var clock: UInt64 = 0
     private var hits = 0
     private var misses = 0
     private var readBytes = 0
@@ -298,42 +376,60 @@ private final class DiskTileCache: @unchecked Sendable {
                       "cache_hits": hits, "cache_misses": misses, "read_bytes": readBytes] }
     }
     private func key(_ source: DiskWeightSource, _ start: Int, _ count: Int) -> String { "\(source.id):\(start):\(count)" }
-    func acquire(_ source: DiskWeightSource, start: Int, count: Int) throws -> Tile {
+    func acquire(_ source: DiskWeightSource, start: Int, count: Int, deferred: Bool = false) throws -> Tile {
         try queue.sync {
             let key = key(source, start, count)
-            if entries[key] != nil { hits += 1 } else {
+            if let entry = entries[key] {
+                hits += 1
+                // A second chance only for reused experts. PLE lookups and
+                // one-off prompt routes must not flush the whole decode set.
+                entry.reusedExpert = source.experts > 1
+            } else {
                 misses += 1
-                try load(source, start: start, count: count)
+                try load(source, start: start, count: count, deferred: deferred)
             }
-            clock &+= 1
-            entries[key]!.used = clock
-            entries[key]!.pinned = true
-            return entries[key]!.tile
+            let entry = entries[key]!
+            if entry.pins == 0 { unlink(entry) }
+            entry.pins += 1
+            return entry.tile
         }
     }
-    func release(_ key: String) { queue.sync { entries[key]?.pinned = false } }
+    func release(_ key: String) {
+        queue.sync {
+            guard let entry = entries[key], entry.pins > 0 else { return }
+            entry.pins -= 1
+            if entry.pins == 0 { appendNewest(entry) }
+        }
+    }
     func prefetch(_ source: DiskWeightSource, start: Int, count: Int) {
         queue.async { [self] in
             // 預取失敗由下一次正式 acquire 重試並回報，不將錯誤當成有效快取。
             if entries[key(source, start, count)] == nil { try? load(source, start: start, count: count) }
         }
     }
-    private func load(_ source: DiskWeightSource, start: Int, count: Int) throws {
+    private func load(_ source: DiskWeightSource, start: Int, count: Int, deferred: Bool = false) throws {
         let required = count * source.rowBytes
         guard required <= limit else { throw DiskOffloadError.invalid("單一權重區塊超過快取上限。") }
         // 小型 embedding 列也限制筆數，避免索引／LRU metadata 無限制成長。
         while bytes + required > limit || entries.count >= 4096 {
-            guard let oldest = entries.filter({ !$0.value.pinned }).min(by: { $0.value.used < $1.value.used }) else {
+            guard let victim = oldest else {
                 throw DiskOffloadError.invalid("權重區塊仍在使用，無法滿足快取預算。")
             }
-            bytes -= oldest.value.bytes
-            entries.removeValue(forKey: oldest.key)
+            unlink(victim)
+            if victim.reusedExpert {
+                victim.reusedExpert = false
+                appendNewest(victim)
+                continue
+            }
+            bytes -= victim.bytes
+            entries.removeValue(forKey: victim.tile.key)
         }
         // I/O 序列執行，此處預留的 required 不會被其他載入超額使用。
-        let values = try source.read(start: start, count: count)
+        let values = try source.read(start: start, count: count, deferred: deferred)
         let key = key(source, start, count)
-        clock &+= 1
-        entries[key] = Entry(tile: Tile(key: key, values: values), bytes: required, used: clock, pinned: false)
+        let entry = Entry(tile: Tile(key: key, values: values), bytes: required)
+        entries[key] = entry
+        appendNewest(entry)
         bytes += required
         peak = max(peak, bytes)
         readBytes += required

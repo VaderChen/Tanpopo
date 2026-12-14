@@ -7,6 +7,7 @@ import MLXNN
 
 public struct Qwen4ExpConfiguration: Codable, Sendable, ModelConfigurationValidating {
     var base: Qwen35TextConfiguration
+    var fusedCheckpoint: Bool
     var hcCount: Int, hcLowrank: Int
     var indexHeads: Int, indexDim: Int, indexBudget: Int, compress: Int
     var pleLayers: [Int], pleDim: Int, pleKernel: Int, ngram: Int, headsPerNgram: Int
@@ -19,6 +20,7 @@ public struct Qwen4ExpConfiguration: Codable, Sendable, ModelConfigurationValida
         case pleOffsets = "ple_head_offsets"
         case pleMultipliers = "ple_layer_multipliers"
         case pleRows = "ple_table_rows"
+        case modelType = "model_type"
         case text = "text_config"
         case hcCount = "hc_count"
         case hcLowrank = "hc_lowrank"
@@ -45,6 +47,7 @@ public struct Qwen4ExpConfiguration: Codable, Sendable, ModelConfigurationValida
         let d = root.contains(.text) ? try root.superDecoder(forKey: .text) : decoder
         let c = try d.container(keyedBy: Key.self)
         base = try Qwen35TextConfiguration(from: d)
+        fusedCheckpoint = try c.decodeIfPresent(String.self, forKey: .modelType) == "qwen4_moe_text"
         pleSizes = try c.decodeIfPresent([Int].self, forKey: .pleSizes)
         pleOffsets = try c.decodeIfPresent([Int].self, forKey: .pleOffsets)
         pleMultipliers = try c.decodeIfPresent([UInt64].self, forKey: .pleMultipliers)
@@ -95,6 +98,7 @@ public struct Qwen4ExpConfiguration: Codable, Sendable, ModelConfigurationValida
     public func encode(to encoder: Encoder) throws {
         try base.encode(to: encoder)
         var c = encoder.container(keyedBy: Key.self)
+        if fusedCheckpoint { try c.encode("qwen4_moe_text", forKey: .modelType) }
         try c.encodeIfPresent(pleSizes, forKey: .pleSizes)
         try c.encodeIfPresent(pleOffsets, forKey: .pleOffsets)
         try c.encodeIfPresent(pleMultipliers, forKey: .pleMultipliers)
@@ -192,20 +196,25 @@ final class Qwen4ExpHyper: Module {
     @ModuleInfo(key: "input_mix_weight_down") var down: Linear
     @ModuleInfo(key: "input_mix_weight_up") var up: Linear
     @ModuleInfo(key: "block_inject_weight") var inject: Linear?
-    let count: Int, hidden: Int
+    let count: Int, hidden: Int, fused: Bool
     init(_ c: Qwen4ExpConfiguration, combine: Bool = true) {
+        fused = combine && c.fusedCheckpoint
         count = c.hcCount
         hidden = c.base.hiddenSize
         _norm.wrappedValue = Qwen4ExpNorm(count * hidden, group: hidden, eps: c.base.rmsNormEps)
-        _down.wrappedValue = Linear(count * hidden, c.hcLowrank, bias: false)
+        _down.wrappedValue = Linear(count * hidden, c.hcLowrank + (fused ? count : 0), bias: false)
         _up.wrappedValue = Linear(c.hcLowrank, count * hidden, bias: false)
-        if combine { _inject.wrappedValue = Linear(count * hidden, count, bias: false) }
+        if combine && !fused { _inject.wrappedValue = Linear(count * hidden, count, bias: false) }
     }
     func callAsFunction(_ x: MLXArray) -> (MLXArray, MLXArray?) {
         let n = norm(x)
-        let mixed = (sigmoid(up(silu(down(n) / Float(count)))) * n).reshaped(
+        let projected = down(n) / Float(count)
+        let rank = projected.dim(-1) - (fused ? count : 0)
+        let low = fused ? projected[.ellipsis, ..<rank] : projected
+        let mixed = (sigmoid(up(silu(low))) * n).reshaped(
             Array(x.shape.dropLast()) + [count, hidden]
         ).mean(axis: -2)
+        if fused { return (mixed, 2 * sigmoid(projected[.ellipsis, rank...])) }
         return (mixed, inject.map { 2 * sigmoid($0(n) / Float(count)) })
     }
     func combine(_ x: MLXArray, _ branch: MLXArray, _ gate: MLXArray) -> MLXArray {
@@ -329,15 +338,15 @@ final class Qwen4ExpAttention: Module {
 }
 
 final class Qwen4ExpShardedEmbedding: Module {
-    var shards: [Embedding]
+    @ModuleInfo var shards: [Embedding]
     let offsets: [Int], width: Int
-    init(rows: Int, width: Int, count: Int) {
+    init(rows: Int, width: Int, count: Int, headSizes: [Int]?) {
         self.width = width
-        let sizes = (0 ..< count).map { rows / count + ($0 < rows % count ? 1 : 0) }
+        let sizes = headSizes ?? (0 ..< count).map { rows / count + ($0 < rows % count ? 1 : 0) }
         var offsets = [0]
         for n in sizes { offsets.append(offsets.last! + n) }
         self.offsets = offsets
-        shards = sizes.map { Embedding(embeddingCount: $0, dimensions: width) }
+        _shards.wrappedValue = sizes.map { Embedding(embeddingCount: $0, dimensions: width) }
     }
     func callAsFunction(_ ids: [Int], shape: [Int]) -> MLXArray {
         var groups = [Int: [(Int, Int)]]()
@@ -408,7 +417,7 @@ final class Qwen4ExpNGram: Module {
             }
         _embedding.wrappedValue = Qwen4ExpShardedEmbedding(
             rows: ((rows + c.divisor - 1) / c.divisor) * c.divisor, width: c.pleDim / heads,
-            count: c.shards)
+            count: c.shards, headSizes: c.fusedCheckpoint ? sizes : nil)
     }
     func callAsFunction(_ tokens: MLXArray, cache: RecurrentAuxiliaryCache?) -> MLXArray {
         let batch = tokens.dim(0)
@@ -606,7 +615,7 @@ public final class Qwen4ExpModel: Module, LLMModel, KVCacheDimensionProvider,
     public func sanitize(weights: [String: MLXArray]) -> [String: MLXArray] {
         var out = [String: MLXArray]()
         for (original, value) in weights {
-            if original.contains("visual.") || original.contains("mtp.") { continue }
+            if original.contains("visual.") || original.contains("vision_tower.") || original.contains("mtp.") { continue }
             var key = original
             for prefix in ["model.language_model.", "language_model."] where key.hasPrefix(prefix) {
                 key = String(key.dropFirst(prefix.count))
@@ -614,6 +623,14 @@ public final class Qwen4ExpModel: Module, LLMModel, KVCacheDimensionProvider,
                 break
             }
             var v = value
+            if configuration.fusedCheckpoint {
+                // mlx-lm PR 2141 uses one embedding per n-gram head and direct RMS scales.
+                key = key.replacingOccurrences(of: ".ngram_embedding.", with: ".ngram_embedding.shards.")
+                if (key.hasSuffix("_norm.weight") || key.hasSuffix("_layernorm.weight")
+                    || key.contains(".ple.norm_")) && value.ndim == 1 {
+                    v = value.asType(.float32) - 1
+                }
+            }
             if key.hasSuffix("conv1d.weight"), value.ndim == 3, value.dim(-1) != 1 {
                 v = value.transposed(0, 2, 1)
             }

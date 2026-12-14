@@ -1523,8 +1523,23 @@ void llama_model_loader::init_mappings(bool prefetch, llama_mlocks * mlock_mmaps
 
             const size_t prefetch_size = prefetch && use_mmap ? -1 : 0;
 
+            auto demand_ranges = lazy.for_file(idx);
+            // Keep routed expert banks out of the initial whole-file prefetch. Unlike
+            // lazy embeddings these tensors retain their normal backend and layout.
+            if (use_mmap && !mlock_mmaps && lazy.mode == LLAMA_LAZY_MODE_ON &&
+                    (arch_name == "qwen4exp" || arch_name == "inkling2_loop" || arch_name == "inkling2")) {
+                const size_t initial = demand_ranges.size();
+                for (const auto & entry : weights_map) {
+                    const auto & w = entry.second;
+                    if (w.idx == idx && w.tensor->ne[2] > 1 && entry.first.find("_exps.weight") != std::string::npos) {
+                        demand_ranges.emplace_back(w.offs, w.offs + ggml_nbytes(w.tensor));
+                    }
+                }
+                LLAMA_LOG_INFO("%s: shard %u, %zu routed expert banks on demand\n",
+                        __func__, idx, demand_ranges.size() - initial);
+            }
             std::unique_ptr<llama_mmap> mapping = std::make_unique<llama_mmap>(file.get(), prefetch_size, is_numa,
-                    lazy.for_file(idx));
+                    demand_ranges);
             mmaps_used.emplace_back(mapping->size(), 0);
             if (mlock_mmaps) {
                 std::unique_ptr<llama_mlock> mlock_mmap(new llama_mlock());

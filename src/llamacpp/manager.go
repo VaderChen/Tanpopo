@@ -29,8 +29,9 @@ type SettingsProvider func() domain.Settings
 
 // MemorySnapshot 是啟動前記憶體保護所需的最小系統資源摘要。
 type MemorySnapshot struct {
-	TotalBytes     uint64
-	AvailableBytes uint64
+	TotalBytes         uint64
+	AvailableBytes     uint64
+	DiskAvailableBytes uint64
 }
 
 type pendingGGUFSourceRemoval struct {
@@ -284,7 +285,7 @@ func (m *Manager) startLocked(
 	m.status.EstimatedMemoryBytes = memoryProtection.EstimatedBytes
 	m.status.AvailableMemoryBytes = memoryProtection.AvailableBytes
 	m.status.MMapReserveGB = 0
-	if mmapEnabled {
+	if mmapEnabled && !(diskEnabled && hasAnyArgument(startupCommand.ExtraArgs, "--cpu-moe", "-cmoe")) {
 		m.status.MMapReserveGB = startupCommand.MMapReserveGB
 	}
 	// 探索取得的位址與租約只對本次有效，重開 Server 必須重新握手。
@@ -370,10 +371,12 @@ func (m *Manager) startLlamaLocked(settings domain.Settings, model, mmproj strin
 	managedMMapReserve := mmapEnabled && startupCommand.MMapReserveGB > 0
 	if managedMMapReserve {
 		args = withoutMMapMemoryArguments(args)
-		args = append(args,
-			"--fit", "on",
-			"--fit-target", strconv.Itoa(startupCommand.MMapReserveGB*1024),
-		)
+		if hasAnyArgument(startupCommand.ExtraArgs, "--tanpopo-disk-offload") && hasAnyArgument(args, "--cpu-moe", "-cmoe") {
+			// Explicit expert placement conflicts with automatic layer fitting.
+			args = append(args, "--fit", "off")
+		} else {
+			args = append(args, "--fit", "on", "--fit-target", strconv.Itoa(startupCommand.MMapReserveGB*1024))
+		}
 	}
 	loadMode := "none"
 	if mmapEnabled {

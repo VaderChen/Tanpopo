@@ -57,12 +57,12 @@ func diskOffloadMode(command domain.StartupCommand) (enabled bool, cacheMB int, 
 }
 
 func withLlamaDiskOffloadArguments(arguments []string) []string {
-	args := withoutNamedValueArguments(arguments, "--tensor-read-lazy")
+	args := withoutNamedValueArguments(arguments, "--tensor-read-lazy", "--lazy-mode", "-lzm")
 	filtered := make([]string, 0, len(args)+3)
 	for _, arg := range args {
 		if arg != "--tanpopo-disk-offload" && arg != "--no-warmup" {
 			filtered = append(filtered, arg)
 		}
 	}
-	return append(filtered, "--tensor-read-lazy", "on", "--no-warmup")
+	return append(filtered, "--lazy-mode", "on", "--no-warmup")
 }

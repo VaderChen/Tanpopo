@@ -23,7 +23,7 @@ final class DiskOffloadTests: XCTestCase {
         XCTAssertEqual(actual.shape, expected.shape, file: file, line: line)
         XCTAssertLessThan(abs(actual - expected).max().item(Float.self), 0.002, file: file, line: line)
     }
-    private func exercise(quantized: Bool) throws {
+    private func exercise(quantized: Bool, tileSize: Int = 512) throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -35,7 +35,7 @@ final class DiskOffloadTests: XCTestCase {
         let model = Fixture()
         if quantized { MLXNN.quantize(model: model, groupSize: 32, bits: 4) }
         try model.update(parameters: ModuleParameters.unflattened(try loadArrays(url: url)), verify: [.all])
-        let session = try DiskOffloadSession(cacheBytes: 1024, tileBytes: 512, runtimeBytes: 1024 * 1024 * 1024)
+        let session = try DiskOffloadSession(cacheBytes: 2 * tileSize, tileBytes: tileSize, runtimeBytes: 1024 * 1024 * 1024)
         try session.install(on: model)
         XCTAssertEqual(session.summary["modules"] as? Int, 3)
         let x = sin(MLXArray(0..<(6 * 64)).asType(.float32)).reshaped(2, 3, 64)
@@ -52,11 +52,12 @@ final class DiskOffloadTests: XCTestCase {
         let (sorted, order, _) = gatherSort(x: expanded, indices: indices)
         close(model.experts(sorted, order, sortedIndices: true), reference.experts(sorted, order, sortedIndices: true))
         close(model.linear(x), reference.linear(x)) // 逐出後再次讀取
-        XCTAssertLessThanOrEqual(session.summary["cache_peak_bytes"] as? Int ?? Int.max, 1024)
+        XCTAssertLessThanOrEqual(session.summary["cache_peak_bytes"] as? Int ?? Int.max, 2 * tileSize)
         XCTAssertGreaterThan(session.summary["read_bytes"] as? Int ?? 0, 1024)
         XCTAssertThrowsError(try withError { eval(model.linear.weight) })
         XCTAssertThrowsError(try withError { eval(model.embedding(MLXArray([Float(0.5)]))) })
     }
+    func testBatchedQuantizedExperts() throws { try exercise(quantized: true, tileSize: 8192) }
     func testDenseEmbeddingAndExpertsFloat() throws { try exercise(quantized: false) }
     func testDenseEmbeddingAndExpertsQuantized() throws { try exercise(quantized: true) }
 

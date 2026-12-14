@@ -82,8 +82,9 @@ func NewServer(
 			availableBytes = min(info.MemoryBytes, snapshot.MemoryAvailableBytes)
 		}
 		return llamacpp.MemorySnapshot{
-			TotalBytes:     info.MemoryBytes,
-			AvailableBytes: availableBytes,
+			TotalBytes:         info.MemoryBytes,
+			AvailableBytes:     availableBytes,
+			DiskAvailableBytes: snapshot.DiskAvailableBytes,
 		}
 	})
 	netPassConfigPath := filepath.Join(filepath.Dir(agentConfigPath), "data", "netpass.json")
@@ -800,7 +801,14 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 	if runtimeName == domain.RuntimeMLXServer && strings.TrimSpace(r.URL.Query().Get("role")) != "draft" {
 		models = s.llama.AttachGGUFConversionCacheInfo(models, settings.ModelDirectory)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"models": models})
+	response := map[string]any{"models": models}
+	if r.URL.Query().Get("role") != "draft" && s.metrics != nil && s.startupCommands != nil {
+		if runtimeName != domain.RuntimeMLXServer {
+			runtimeName = domain.RuntimeLlamaServer
+		}
+		response["preferred_commands"] = modelCommands(s.metrics.Info(), settings, s.startupCommands.List(), models, runtimeName)
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (s *Server) handleModelDelete(w http.ResponseWriter, r *http.Request) {

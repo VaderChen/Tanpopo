@@ -101,7 +101,7 @@
       for (let i = 0; i < extraArgs.length; i++) {
         const arg = extraArgs[i];
         const name = arg.split("=", 1)[0];
-        if (["--load-mode", "-lm", "--tensor-read-lazy", "--fit-target", "-fitt", "--n-gpu-layers", "--gpu-layers", "-ngl"].includes(name)) {
+        if (["--load-mode", "-lm", "--tensor-read-lazy", "--lazy-mode", "-lzm", "--fit-target", "-fitt", "--n-gpu-layers", "--gpu-layers", "-ngl"].includes(name)) {
           if (!arg.includes("=")) i++;
           continue;
         }
@@ -113,7 +113,7 @@
         filtered.push(arg);
       }
       extraArgs = filtered;
-      extraArgs.push("--load-mode", "mmap", "--tensor-read-lazy", "on", "--no-warmup");
+      extraArgs.push("--load-mode", "mmap", "--lazy-mode", "on", "--no-warmup");
     }
     if (variants.isVariant(command.runtime_variant)) {
       extraArgs = extraArgs.filter((argument, index, all) => {
@@ -153,7 +153,9 @@
         const cacheType = command.kv_cache_quantization === "q4" ? "q4_0" : "q8_0";
         args.push("--cache-type-k", cacheType, "--cache-type-v", cacheType, "--flash-attn", "on");
       }
-      if (command.mmap_reserve_gb > 0 || llamaDiskMode) {
+      if (llamaDiskMode && args.some((arg) => ["--cpu-moe", "-cmoe"].includes(arg))) {
+        args.push("--fit", "off");
+      } else if (command.mmap_reserve_gb > 0 || llamaDiskMode) {
         args.push(
           "--fit", "on",
           "--fit-target", String((command.mmap_reserve_gb || 4) * 1024)
