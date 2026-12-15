@@ -749,9 +749,12 @@ for required_path in \
   "website/main.html" \
   "website/commands.html" \
   "website/chat.html" \
+  "website/images.html" \
   "website/download.html" \
   "website/settings.html" \
   "website/assets/chat.js" \
+  "website/assets/images.css" \
+  "website/assets/images.js" \
   "website/assets/popular-models.json" \
   "website/assets/tanpopo-icon.png" \
   "bin/${APP_NAME}_mac_arm64" \

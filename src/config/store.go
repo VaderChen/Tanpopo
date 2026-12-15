@@ -192,6 +192,8 @@ func (s *Store) Public() domain.PublicSettings {
 	return domain.PublicSettings{
 		ModelDirectory:          value.ModelDirectory,
 		MLXModelDirectory:       value.MLXModelDirectory,
+		ROCmText:                value.ROCmText,
+		ROCmImage:               value.ROCmImage,
 		ResidentMode:            value.ResidentMode,
 		DefaultFastGGUFEnabled:  value.DefaultFastGGUFEnabled,
 		DefaultFastGGUFStrategy: value.DefaultFastGGUFStrategy,

@@ -89,11 +89,12 @@
     const model = selectedModel();
     const isMLX = selectedRuntime() === MLX_RUNTIME;
     const isGGUF = isMLXGGUFModel(model);
-    const kvEnabled = Boolean(model && (prefersPagedKV(selectedCommand()) || state.settings?.default_kv_cache_quantization_enabled));
+    const mapped = model && selectedCommand()?.name === '[自動 mmap] ' + model.path;
+    const kvEnabled = Boolean(model && !mapped && (prefersPagedKV(selectedCommand()) || state.settings?.default_kv_cache_quantization_enabled));
     byId("fastGGUFToggle").checked = Boolean(
       model && isMLX && isGGUF && state.settings?.default_fast_gguf_enabled !== false
     );
-    byId("mmapToggle").checked = Boolean(model && state.settings?.default_mmap_enabled);
+    byId("mmapToggle").checked = Boolean(mapped || (model && state.settings?.default_mmap_enabled));
     byId("kvCacheQuantizationToggle").checked = kvEnabled;
     byId("dflashToggle").checked = Boolean(
       model
@@ -304,7 +305,9 @@
     const fallback = variant || (runtime === MLX_RUNTIME ? "mlx-default" : "default");
     const available = state.commands.filter((command) =>
       variants.optionValue(command) === runtime && !state.unavailableReasons[command.id]);
-    const choice = available.find((command) => command.id === preferred)
+    const path = selectedModel()?.path;
+    const choice = available.find(command => path && (command.name === "[自動 mmap] " + path || command.name === "[自動] " + path))
+      || available.find((command) => command.id === preferred)
       || available.find((command) => command.id === fallback)
       || available.find((command) => !command.draft_model && !command.extra_args?.length);
     byId("commandSelect").value = choice?.id || "";

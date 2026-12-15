@@ -387,11 +387,11 @@
     try {
       const status = await api("/api/runtime/status");
       const processRunning = Boolean(status.running);
-      state.running = processRunning && Boolean(status.ready);
+      state.running = Boolean(status.suspended) || (processRunning && Boolean(status.ready));
       byId("chatStatusDot").classList.toggle("online", state.running);
       if (state.running) {
         const runtime = status.runtime || "模型服務";
-        byId("chatStatusLabel").textContent = `${runtime} 已就緒`;
+        byId("chatStatusLabel").textContent = status.suspended ? "送出訊息後載入文字模型" : `${runtime} 已就緒`;
         byId("chatStatusMeta").textContent = displayName(status.model);
         byId("chatComposerHint").textContent = "目前對話只保留在此頁面；重新整理即可清除。";
       } else if (processRunning) {

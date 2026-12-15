@@ -56,6 +56,8 @@ type AgentConfig struct {
 type Settings struct {
 	ModelDirectory          string                   `json:"model_directory"`
 	MLXModelDirectory       string                   `json:"mlx_model_directory"`
+	ROCmText                bool                     `json:"rocm_text"`
+	ROCmImage               bool                     `json:"rocm_image"`
 	ResidentMode            bool                     `json:"resident_mode"`
 	DefaultFastGGUFEnabled  bool                     `json:"default_fast_gguf_enabled"`
 	DefaultFastGGUFStrategy string                   `json:"default_fast_gguf_strategy"`
@@ -115,6 +117,8 @@ type PerformanceCalibration struct {
 type PublicSettings struct {
 	ModelDirectory          string             `json:"model_directory"`
 	MLXModelDirectory       string             `json:"mlx_model_directory"`
+	ROCmText                bool               `json:"rocm_text"`
+	ROCmImage               bool               `json:"rocm_image"`
 	ResidentMode            bool               `json:"resident_mode"`
 	DefaultFastGGUFEnabled  bool               `json:"default_fast_gguf_enabled"`
 	DefaultFastGGUFStrategy string             `json:"default_fast_gguf_strategy"`
@@ -194,6 +198,7 @@ type LlamaStatus struct {
 	DistributedRole               string            `json:"distributed_role,omitempty"`
 	Running                       bool              `json:"running"`
 	Ready                         bool              `json:"ready"`
+	Suspended                     bool              `json:"suspended,omitempty"`
 	DesiredRunning                bool              `json:"desired_running"`
 	Runtime                       string            `json:"runtime"`
 	RuntimeVariant                string            `json:"runtime_variant,omitempty"`

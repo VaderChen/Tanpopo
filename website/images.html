@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tanpopo</title>
+  <link rel="icon" type="image/png" href="/assets/tanpopo-icon.png">
+  <script src="/assets/theme-init.js?v=20260829-1"></script>
+  <link rel="stylesheet" href="/assets/app.css?v=20260902-57">
+  <script src="/assets/common.js?v=20260902-84" defer></script>
+  <link rel="stylesheet" href="/assets/images.css">
+  <script src="/assets/images.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/main.html">
+      <img class="brand-mark" src="/assets/tanpopo-icon.png" alt="">
+      <div>
+        <div class="brand-name">Tanpopo</div>
+        <div class="brand-caption">LOCAL MODEL CONTROL</div>
+      </div>
+    </a>
+    <nav class="nav" aria-label="主選單">
+      <a href="/main.html">執行狀態</a>
+      <a href="/commands.html">啟動參數</a>
+      <a href="/chat.html">簡易對話</a>
+      <a class="active" href="/images.html" aria-current="page">生圖</a>
+      <a href="/download.html">模型下載</a>
+      <a href="/settings.html">系統設定</a>
+    </nav>
+    <button id="logoutButton" class="button quiet" type="button">登出</button>
+  </header>
+
+  <main class="page-shell">
+    <section class="section-block">
+      <div class="section-heading">
+        <div><p class="section-kicker">IMAGE</p><h2>生圖</h2></div>
+        <div id="globalMessage" class="toast page-toast" role="status" hidden></div>
+      </div>
+      <div class="runtime-grid image-grid">
+        <form id="imageForm" class="panel">
+          <fieldset id="controls" disabled>
+            <div class="image-row">
+              <label class="field"><span>執行引擎</span><select id="engine"></select></label>
+              <label class="field"><span>生圖模型</span><select id="model"></select></label>
+            </div>
+            <div class="helper" id="profile"></div>
+            <label class="field"><span>提示詞</span>
+              <textarea id="prompt" rows="6" required maxlength="2000" placeholder="描述畫面主題、構圖、光線與風格…"></textarea>
+            </label>
+            <div class="image-row">
+              <label class="field"><span>圖片尺寸</span><select id="size">
+                <option>512 × 512</option><option>768 × 512</option><option>512 × 768</option><option>768 × 768</option><option>1024 × 1024</option>
+              </select></label>
+              <label class="field"><span>生成步數</span><input id="steps" type="number" min="1" max="40" required></label>
+            </div>
+            <label class="field"><span>種子</span><input id="seed" type="number" min="0" max="2147483647" placeholder="隨機"></label>
+            <button class="button primary" id="generate" type="submit">生成圖片</button>
+          </fieldset>
+          <button class="button secondary" id="cancel" type="button" hidden>取消生成</button>
+        </form>
+        <article class="panel image-preview">
+          <div class="image-canvas">
+            <img id="result" alt="生成的圖片" hidden>
+            <span id="empty" class="muted">圖片預覽</span>
+          </div>
+          <div class="button-row">
+            <span class="helper" id="progress" role="status" aria-live="polite"></span>
+            <a class="button secondary" id="save" download="tanpopo.png" hidden>下載 PNG</a>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

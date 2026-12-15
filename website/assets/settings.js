@@ -18,6 +18,8 @@
   const settingFields = {
     model_directory: { id: "modelDirectory", scope: "general" },
     mlx_model_directory: { id: "mlxModelDirectory", scope: "general" },
+    rocm_text: { id: "rocmText", scope: "general" },
+    rocm_image: { id: "rocmImage", scope: "general" },
     resident_mode: { id: "residentMode", scope: "general" },
     ui_language: { id: "uiLanguage", scope: "general" },
     ui_theme: { selector: 'input[name="uiTheme"]', scope: "general" },
@@ -138,6 +140,16 @@
     setTheme(themeInput.value);
     byId("modelDirectory").value = settings.model_directory || "";
     byId("mlxModelDirectory").value = settings.mlx_model_directory || "";
+    const caps = await api("/api/rocm");
+    byId("rocmGroup").hidden = !caps.supported && !settings.rocm_image && !settings.rocm_text;
+    for (const kind of ["Text", "Image"]) {
+      const name = kind.toLowerCase();
+      const control = byId("rocm" + kind);
+      control.dataset.unavailable = String(!caps[name] && !settings["rocm_" + name]);
+      if (!caps[name]) byId("rocm" + kind + "Hint").textContent = "ROCm 引擎或裝置不可用";
+    }
+    byId("rocmText").checked = Boolean(settings.rocm_text);
+    byId("rocmImage").checked = Boolean(settings.rocm_image);
     byId("residentMode").checked = Boolean(settings.resident_mode);
     updateResidentModeLabel();
     notifyNativeResidentMode(settings.resident_mode);
@@ -274,7 +286,7 @@
     controls.forEach((input) => { input.disabled = true; });
     // 初始讀取失敗時保持停用，避免把畫面的預設值誤當成已保存的設定。
     await load();
-    previous.forEach(([input, disabled]) => { input.disabled = disabled; });
+    previous.forEach(([input, disabled]) => { input.disabled = disabled || input.dataset.unavailable === "true"; });
   }
 
   function displayVersion(value) {

@@ -50,6 +50,12 @@ type Server struct {
 	metrics          *systemmetrics.Collector
 	netPass          *netpass.Manager
 	cluster          *cluster.Service
+	gateway          *http.Server
+	inferenceMu      sync.RWMutex
+	resumeMu         sync.Mutex
+	workerMu         sync.Mutex
+	worker           *imageWorker
+	imageMu          sync.Mutex
 	credentialsMu    sync.Mutex
 	chatClientOnce   sync.Once
 	chatClient       *http.Client
@@ -114,6 +120,10 @@ func (s *Server) ConfigureAutomaticUpdates(options appupdate.AutomaticOptions) {
 
 // Shutdown 在主程序結束前等待對外通道停止，不能只依賴背景 goroutine。
 func (s *Server) Shutdown(ctx context.Context) error {
+	if s.gateway != nil {
+		_ = s.gateway.Close()
+	}
+	s.stopImageWorker()
 	s.runtimeChatHTTPClient().CloseIdleConnections()
 	var clusterErr error
 	if s.cluster != nil {
@@ -149,7 +159,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.handleRoot)
 	mux.HandleFunc("GET /login.html", s.handleLoginPage)
-	for _, pageName := range []string{"main.html", "commands.html", "chat.html", "download.html", "settings.html"} {
+	for _, pageName := range []string{"main.html", "commands.html", "chat.html", "images.html", "download.html", "settings.html"} {
 		mux.HandleFunc("GET /"+pageName, s.requirePage(s.pageHandler(pageName)))
 	}
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir(filepath.Join(s.webPath, "assets")))))
@@ -161,6 +171,8 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("GET /reports/", reportFiles)
 	}
 
+	mux.HandleFunc("GET /api/images/models", s.requireAPI(s.handleImageModels))
+	mux.HandleFunc("POST /api/images/generate", s.requireAPI(s.handleGenerateImage))
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/system/metrics", s.handleSystemMetrics)
 	mux.HandleFunc("GET /api/system/info", s.requireAPI(s.handleSystemInfo))
@@ -187,6 +199,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/admin-credentials", s.requireAPI(s.handleAdminCredentials))
 	mux.HandleFunc("PUT /api/admin-credentials", s.requireAPI(s.handleAdminCredentialsUpdate))
+	mux.HandleFunc("GET /api/rocm", s.requireAPI(s.handleROCm))
 	mux.HandleFunc("GET /api/settings", s.requireAPI(s.handleSettings))
 	mux.HandleFunc("PUT /api/settings", s.requireAPI(s.handleSettingsUpdate))
 	mux.HandleFunc("PUT /api/settings/resident-mode", s.requireAPI(s.handleResidentModeUpdate))
@@ -647,6 +660,8 @@ func (s *Server) handleResidentModeUpdate(w http.ResponseWriter, r *http.Request
 type settingsUpdateRequest struct {
 	ModelDirectory          *string `json:"model_directory"`
 	MLXModelDirectory       *string `json:"mlx_model_directory"`
+	ROCmText                *bool   `json:"rocm_text"`
+	ROCmImage               *bool   `json:"rocm_image"`
 	ResidentMode            *bool   `json:"resident_mode"`
 	DefaultFastGGUFEnabled  *bool   `json:"default_fast_gguf_enabled"`
 	DefaultFastGGUFStrategy *string `json:"default_fast_gguf_strategy"`
@@ -679,6 +694,12 @@ func (s *Server) handleSettingsUpdate(w http.ResponseWriter, r *http.Request) {
 	if err := s.settings.Update(func(current *domain.Settings) error {
 		applySetting(&current.ModelDirectory, request.ModelDirectory)
 		applySetting(&current.MLXModelDirectory, request.MLXModelDirectory)
+		caps := s.rocmCapabilities()
+		if (request.ROCmText != nil && *request.ROCmText && !current.ROCmText && !caps["text"]) || (request.ROCmImage != nil && *request.ROCmImage && !current.ROCmImage && !caps["image"]) {
+			return errors.New("此主機缺少 ROCm 引擎或裝置")
+		}
+		applySetting(&current.ROCmText, request.ROCmText)
+		applySetting(&current.ROCmImage, request.ROCmImage)
 		applySetting(&current.ResidentMode, request.ResidentMode)
 		applySetting(&current.DefaultFastGGUFEnabled, request.DefaultFastGGUFEnabled)
 		applySetting(&current.DefaultFastGGUFStrategy, request.DefaultFastGGUFStrategy)

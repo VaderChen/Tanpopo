@@ -171,7 +171,7 @@ func (s *Server) handleChatCompletion(w http.ResponseWriter, r *http.Request) {
 	}
 
 	status := s.llama.Status()
-	if !status.Running {
+	if !status.Running && !status.Suspended {
 		writeError(w, http.StatusConflict, errors.New("模型服務尚未啟動，請先到「執行狀態」載入模型"))
 		return
 	}

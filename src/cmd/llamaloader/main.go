@@ -218,6 +218,10 @@ func run(agentPath, samplePath string) error {
 	if err != nil {
 		return fmt.Errorf("管理服務無法監聽 %s: %w", address, err)
 	}
+	if err := apiServer.StartInferenceGateway(); err != nil {
+		listener.Close()
+		return fmt.Errorf("啟動共用推論入口失敗: %w", err)
+	}
 	if attempted, restoreErr := llama.Restore(startupCommands.Get); attempted {
 		if restoreErr != nil {
 			log.Printf("自動恢復模型服務失敗：%v", restoreErr)

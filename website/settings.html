@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/assets/app.css?v=20260901-54">
   <script src="/assets/common.js?v=20260902-86" defer></script>
   <script src="/assets/app-update.js?v=20261003-1" defer></script>
-  <script src="/assets/settings.js?v=20261003-1" defer></script>
+  <script src="/assets/settings.js?v=20261215-1" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -24,6 +24,7 @@
       <a href="/main.html">執行狀態</a>
       <a href="/commands.html">啟動參數</a>
       <a href="/chat.html">簡易對話</a>
+      <a href="/images.html">生圖</a>
       <a href="/download.html">模型下載</a>
       <a class="active" href="/settings.html" aria-current="page">系統設定</a>
     </nav>
@@ -139,6 +140,33 @@
                 </span>
               </label>
             </fieldset>
+          </div>
+        </div>
+
+        <div class="form-group" id="rocmGroup" hidden>
+          <div class="form-group-title">
+            <h3>AMD ROCm</h3>
+            <p>分別選擇生文與生圖的加速方式。關閉後沿用原有引擎。</p>
+          </div>
+          <div class="form-group-fields">
+            <label class="settings-switch-row" for="rocmText">
+              <span class="settings-switch-copy"><strong>生文 · ROCm</strong>
+                <span class="helper" id="rocmTextHint">下次載入 GGUF 文字模型時生效。</span>
+              </span>
+              <span class="dflash-switch">
+                <input id="rocmText" type="checkbox" role="switch" aria-label="生文 ROCm">
+                <span class="dflash-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+            <label class="settings-switch-row" for="rocmImage">
+              <span class="settings-switch-copy"><strong>生圖 · ROCm</strong>
+                <span class="helper" id="rocmImageHint">下一筆生圖請求生效，關閉時使用 Vulkan。</span>
+              </span>
+              <span class="dflash-switch">
+                <input id="rocmImage" type="checkbox" role="switch" aria-label="生圖 ROCm">
+                <span class="dflash-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
           </div>
         </div>
 

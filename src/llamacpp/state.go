@@ -20,6 +20,7 @@ const runtimeStateVersion = 6
 // 不保存 Runtime 二進位檔或模型根目錄等本機絕對路徑。
 type persistedRuntimeState struct {
 	Version                 int       `json:"version"`
+	Suspended               bool      `json:"suspended,omitempty"`
 	DesiredRunning          bool      `json:"desired_running"`
 	Runtime                 string    `json:"runtime"`
 	RuntimeVariant          string    `json:"runtime_variant,omitempty"`

@@ -1,0 +1,16 @@
+.image-grid { align-items: start; }
+.image-grid .panel { padding: 24px; min-width: 0; }
+.image-grid fieldset { display: grid; gap: 18px; padding: 0; border: 0; margin: 0; min-width: 0; }
+.image-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 16px; }
+.image-grid textarea { resize: vertical; min-height: 130px; line-height: 1.6; }
+.image-grid [hidden] { display: none; }
+.image-grid #cancel { margin-top: 12px; }
+.image-preview { display: grid; gap: 16px; }
+.image-canvas { display: grid; place-items: center; aspect-ratio: 1; border: 1px dashed var(--line); border-radius: 12px; overflow: hidden; }
+.image-canvas img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.image-preview .button-row { justify-content: space-between; flex-wrap: wrap; }
+.image-preview a { text-decoration: none; }
+@media (max-width: 680px) {
+  .image-row, .image-grid { grid-template-columns: minmax(0, 1fr); }
+  .image-grid .panel { padding: 16px; }
+}

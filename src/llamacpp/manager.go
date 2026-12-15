@@ -41,19 +41,24 @@ type pendingGGUFSourceRemoval struct {
 }
 
 type Manager struct {
-	mu                     sync.Mutex
-	settings               SettingsProvider
-	accessControlPath      string
-	stateStore             *runtimeStateStore
-	cmd                    *exec.Cmd
-	done                   chan struct{}
-	stopping               bool
-	status                 domain.LlamaStatus
-	logs                   *logBuffer
-	pendingGGUFRemoval     *pendingGGUFSourceRemoval
-	memorySnapshotProvider func() MemorySnapshot
-	distributedOwner       string
-	parentInput            io.WriteCloser
+	rocmRoot                  string
+	stopImageWorker           func()
+	imageActive               bool
+	gatewayHost               string
+	gatewayPort, internalPort int
+	mu                        sync.Mutex
+	settings                  SettingsProvider
+	accessControlPath         string
+	stateStore                *runtimeStateStore
+	cmd                       *exec.Cmd
+	done                      chan struct{}
+	stopping                  bool
+	status                    domain.LlamaStatus
+	logs                      *logBuffer
+	pendingGGUFRemoval        *pendingGGUFSourceRemoval
+	memorySnapshotProvider    func() MemorySnapshot
+	distributedOwner          string
+	parentInput               io.WriteCloser
 }
 
 // SetMemorySnapshotProvider 注入由系統監控器集中採集的記憶體資料。
@@ -79,6 +84,7 @@ func NewManager(settings SettingsProvider, accessControlPath, runtimeStatePath s
 		stateStore:        stateStore,
 		logs:              newLogBuffer(128 * 1024),
 		status: domain.LlamaStatus{
+			Suspended:               saved.Suspended,
 			DesiredRunning:          saved.DesiredRunning,
 			Runtime:                 saved.Runtime,
 			RuntimeVariant:          saved.RuntimeVariant,
@@ -121,8 +127,14 @@ func (m *Manager) startLocked(
 	skipGGUFConversionCache bool, conversionConfirmationKey string,
 	startupCommand domain.StartupCommand, managedRing bool,
 ) (domain.LlamaStatus, error) {
+	if m.imageActive {
+		return m.status, errors.New("生圖進行中，請稍後再載入文字模型")
+	}
 	if m.status.Running {
 		return m.status, errors.New("模型服務已在執行中；請先停止目前模型")
+	}
+	if m.stopImageWorker != nil {
+		m.stopImageWorker()
 	}
 	settings := m.settings()
 	diskEnabled, _, diskErr := diskOffloadMode(startupCommand)
@@ -248,6 +260,15 @@ func (m *Manager) startLocked(
 	}
 	var status domain.LlamaStatus
 	var err error
+	publicURL := ""
+	if m.internalPort != 0 && startupCommand.ServerPort == m.gatewayPort {
+		if startupCommand.ServerHost != m.gatewayHost {
+			return m.status, errors.New("啟動位址與生圖共用入口不符")
+		}
+		publicURL = serverURL(m.gatewayHost, m.gatewayPort)
+		startupCommand.ServerHost = "127.0.0.1"
+		startupCommand.ServerPort = m.internalPort
+	}
 	if startupCommand.Runtime == domain.RuntimeMLXServer {
 		status, err = m.startMLXLocked(
 			settings, model, mmproj, mmapEnabled, fastGGUFEnabled,
@@ -261,6 +282,9 @@ func (m *Manager) startLocked(
 	}
 	if err != nil {
 		return status, err
+	}
+	if publicURL != "" && m.status.URL != "" {
+		m.status.URL = publicURL
 	}
 	if conversionExpected {
 		m.status.ModelPreparation = domain.ModelPreparationConverting
@@ -304,7 +328,12 @@ func (m *Manager) startLlamaLocked(settings domain.Settings, model, mmproj strin
 	var binary string
 	var err error
 	var amdCapability RuntimeCapability
-	if startupCommand.RuntimeVariant != "" {
+	if settings.ROCmText {
+		if m.internalPort == 0 || startupCommand.ServerHost != "127.0.0.1" || startupCommand.ServerPort != m.internalPort || startupCommand.RuntimeVariant != "" {
+			return m.status, errors.New("ROCm 生文需使用共用 API 入口與標準 GGUF 執行環境")
+		}
+		binary = filepath.Join(m.rocmRoot, "text", "llama-server")
+	} else if startupCommand.RuntimeVariant != "" {
 		if !domain.IsAMDRuntimeVariant(startupCommand.RuntimeVariant) {
 			return m.status, errors.New("不支援的 Runtime 版本")
 		}
@@ -409,7 +438,16 @@ func (m *Manager) startLlamaLocked(settings domain.Settings, model, mmproj strin
 		args = append(args, "--device", amdCapability.Device, "--parallel", "4")
 	}
 
+	if settings.ROCmText {
+		args, err = rocmTextArgs(args, m.rocmRoot, settings.ModelDirectory, modelPath)
+		if err != nil {
+			return m.status, err
+		}
+	}
 	command := exec.Command(binary, args...)
+	if settings.ROCmText {
+		command.Env = ROCmEnvironment(m.rocmRoot, filepath.Dir(binary))
+	}
 	if amdCapability.Available {
 		command.Env = amdRuntimeEnvironment(amdCapability.Mode)
 		m.logs.Append("\nAMD Runtime 模式：" + amdCapability.Mode + "；裝置：" + amdCapability.DeviceName + "\n")
@@ -931,8 +969,11 @@ func (m *Manager) stop(ctx context.Context, clearDesired bool) error {
 	m.mu.Lock()
 	if clearDesired {
 		previousDesired := m.status.DesiredRunning
+		previousSuspended := m.status.Suspended
+		m.status.Suspended = false
 		m.status.DesiredRunning = false
 		if err := m.persistStatusLocked(false); err != nil {
+			m.status.Suspended = previousSuspended
 			m.status.DesiredRunning = previousDesired
 			m.mu.Unlock()
 			return fmt.Errorf("保存停止狀態失敗: %w", err)
@@ -1020,6 +1061,7 @@ func (m *Manager) Restore(resolveCommand func(string) (domain.StartupCommand, er
 func (m *Manager) persistStatusLocked(desiredRunning bool) error {
 	return m.stateStore.Save(persistedRuntimeState{
 		Version:                 runtimeStateVersion,
+		Suspended:               m.status.Suspended,
 		DesiredRunning:          desiredRunning,
 		Runtime:                 m.status.Runtime,
 		RuntimeVariant:          m.status.RuntimeVariant,
@@ -3464,4 +3506,65 @@ func (b *logBuffer) trimLocked() {
 	}
 	// 推進讀取位置；bytes.Buffer 會在需要時攤銷搬移，避免每筆日誌複製 128 KiB。
 	b.bytes.Next(start)
+}
+
+// SetInferenceEndpoint 在開始接收請求前設定公開位址與引擎回環埠。
+func (m *Manager) SetInferenceEndpoint(host string, port, internal int) {
+	m.gatewayHost, m.gatewayPort, m.internalPort = host, port, internal
+}
+
+// BeginImage 保留本次推論資源，並將可恢復的文字設定寫入磁碟。
+func (m *Manager) BeginImage(ctx context.Context) error {
+	m.mu.Lock()
+	if m.imageActive || m.distributedOwner != "" || m.stopping {
+		m.mu.Unlock()
+		return errors.New("請先結束叢集或等候模型切換完成")
+	}
+	m.imageActive = true
+	running := m.status.Running
+	if running {
+		m.status.Suspended = true
+		if err := m.persistStatusLocked(false); err != nil {
+			m.status.Suspended = false
+			m.imageActive = false
+			m.mu.Unlock()
+			return err
+		}
+	}
+	m.mu.Unlock()
+	if running {
+		if err := m.Shutdown(ctx); err != nil {
+			m.EndImage()
+			return err
+		}
+	}
+	return nil
+}
+
+func (m *Manager) EndImage() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.imageActive = false
+}
+
+func (m *Manager) ResumeText(resolve func(string) (domain.StartupCommand, error)) error {
+	saved := m.stateStore.Get()
+	if !saved.Suspended {
+		return nil
+	}
+	command, err := resolve(saved.StartupCommandID)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.status.Suspended || m.status.Running {
+		return nil
+	}
+	if command.Runtime != saved.Runtime || command.RuntimeVariant != saved.RuntimeVariant || m.distributedOwner != "" {
+		return errors.New("執行環境已變更，請重新選擇文字模型")
+	}
+	_, err = m.startLocked(saved.Model, saved.MMProj, saved.DraftModel, saved.DFlashEnabled, saved.MMapEnabled, saved.FastGGUF,
+		saved.KVCacheQuantization != domain.KVCacheQuantizationNone, saved.SkipGGUFConversionCache, "", command, false)
+	return err
 }
