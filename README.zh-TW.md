@@ -4,6 +4,14 @@
 
 [Latest Release](https://github.com/VaderChen/Tanpopo/releases/latest)
 
+**生圖與生文共用 API**
+
+在「生圖」分頁使用 Z-Image Turbo 或 Qwen-Image 2.1 Turbo。生圖與生文共用同一個 API 入口。生圖結束後，收到下一筆文字生成請求才會重新載入文字模型。Linux AMD 可分別切換生文與生圖的 ROCm 加速。
+
+選擇模型時優先套用相符的站台設定，再依有效校準結果與預設值選參。Apple Silicon 改善 Qwen4 和 Inkling 的磁碟分頁。
+
+[生圖設定與 API](docs/IMAGE-GENERATION.md) · [模型設定與磁碟分頁](docs/STRATA.md)
+
 **Qwen4-35B-A3B 與內嵌 MTP**
 
 修正保存與還原 MTP 設定時，內嵌預測層仍被要求提供外部草稿檔的問題。Linux Vulkan 的 Qwen4-35B-A3B UD-Q4_K_M 可使用兩個模型分片及 F16 視覺投影。 [啟動設定與實測](docs/QWEN4-AMD.md)

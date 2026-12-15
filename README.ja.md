@@ -4,6 +4,14 @@
 
 [Latest Release](https://github.com/VaderChen/Tanpopo/releases/latest)
 
+**画像生成とテキスト生成を共通の API で**
+
+画像生成タブから Z-Image Turbo と Qwen-Image 2.1 Turbo を使用できます。画像生成後は次のテキスト生成リクエストを受けてからテキストモデルを読み込みます。Linux の AMD 環境ではテキストと画像の ROCm 設定を個別に切り替えられます。
+
+モデル選択時にはサイト固有の設定を優先し、次に有効な測定結果とプリセットを使用します。Apple Silicon では Qwen4 と Inkling のディスクページングを改善しました。
+
+[画像生成の設定と API](docs/IMAGE-GENERATION.md) · [モデル設定とディスクページング](docs/STRATA.md)
+
 **Qwen4-35B-A3B と内蔵 MTP**
 
 予測層を内蔵したモデルで MTP 設定を保存・復元する際、外部ドラフトが要求される問題を修正しました。Linux Vulkan では Qwen4-35B-A3B UD-Q4_K_M の GGUF 2 分割と F16 視覚プロジェクターを使用できます。 [設定と実測](docs/QWEN4-AMD.md)

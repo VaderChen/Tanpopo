@@ -4,6 +4,14 @@
 
 [Latest Release](https://github.com/VaderChen/Tanpopo/releases/latest)
 
+**One API for images and text**
+
+Use the Images tab to run Z-Image Turbo or Qwen-Image 2.1 Turbo. Both share the text API port. After generating an image, Tanpopo waits for a text generation request before reloading the text model. On AMD Linux systems, you can enable ROCm separately for text and images.
+
+Model selection prioritizes an explicit site profile, then valid calibration results and presets. This release improves disk paging for Qwen4 and Inkling on Apple Silicon.
+
+[Image setup and API](docs/IMAGE-GENERATION.md) · [Model profiles and disk paging](docs/STRATA.md)
+
 **Qwen4-35B-A3B and embedded MTP**
 
 Fixed saving and restoring MTP profiles for targets with embedded prediction layers. Linux Vulkan can run Qwen4-35B-A3B UD-Q4_K_M with both GGUF shards and the F16 vision projector. [Setup and measurements](docs/QWEN4-AMD.md)
